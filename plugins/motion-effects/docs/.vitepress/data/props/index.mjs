@@ -28,6 +28,7 @@ import stepper from './stepper.mjs'
 import clickSpark from './click-spark.mjs'
 import gooeyNav from './gooey-nav.mjs'
 import dock from './dock.mjs'
+import lanyard from './lanyard.mjs'
 
 export const PROP_SCHEMAS = {
   'hold-button': holdButton,
@@ -55,7 +56,8 @@ export const PROP_SCHEMAS = {
   stepper: stepper,
   'click-spark': clickSpark,
   'gooey-nav': gooeyNav,
-  dock: dock
+  dock: dock,
+  lanyard: lanyard
 }
 
 /**

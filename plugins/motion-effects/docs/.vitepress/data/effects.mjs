@@ -1,5 +1,5 @@
 /**
- * 30 个特效的站点数据。
+ * 31 个特效的站点数据。
  * 与 references/catalog.md 保持一致；新增/修改特效时同时更新这里。
  * 也供 scripts/sync-assets.mjs 做构建期文件校验。
  */
@@ -225,6 +225,13 @@ export const EFFECTS = [
     deps: ['Hugeicons'], demo: 'dock.html', source: 'react/components/ui/Dock.jsx',
     props: ['items', 'position / theme', 'baseItemSize / magnification / distance', 'panelHeight / gap / roundness', 'spring', 'autoHide / tiles / bounce'],
     note: '零第三方依赖（纯 DOM + CSS 变量 + WAAPI），菜单用 clip-path 玻璃层与 SVG 路径画小尾巴。Vue 实装用 #icon 传 Vue 组件；指针坐标按布局像素换算（页面被 CSS zoom 放大时 getBoundingClientRect 返回放大后的值，会让放大范围整体偏移）。'
+  },
+  {
+    id: 'lanyard', name: 'Lanyard', zh: '挂绳证件卡', cat: '卡片与容器', vue: 'hard', vueReady: true, height: 600,
+    desc: 'three.js 挂绳证件卡：带布料模拟的挂绳，卡片可拖拽 / 拉伸 / 抛掷、点击翻面，卡面支持镭射与金属质感。',
+    deps: ['three'], demo: 'lanyard.html', source: 'react/components/ui/Lanyard.jsx',
+    props: ['frontImage / backImage / strapImage', 'imageFit / cardColor', 'orientation / finish / cornerRadius', 'size / anchor / strapLength', 'metal', 'gravity / damping / elasticity / breeze'],
+    note: '依赖 three 与 WebGL；父容器需明确高度。图像必须同源或允许 CORS，否则纹理被污染；无 WebGL 时渲染静态卡面兜底。Vue 实装把常量 / shader / 布料求解逐字搬到 lanyardPhysics.ts，引擎在 useLanyard.ts；class / style 自动透传，无 className prop；prefers-reduced-motion 下关闭入场与风力。'
   }
 ]
 

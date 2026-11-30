@@ -1,4 +1,4 @@
-# 特效目录（30 个）
+# 特效目录（31 个）
 
 > 路径均相对 `skills/motion-effects/`。
 > **Vue 难度**：`易` ≈ 1–2 小时直译；`中` ≈ 半天，需处理 ref / 生命周期 / motion-v；`难` ≈ 1–2 天，含 WebGL / three.js / canvas 大组件。
@@ -13,6 +13,7 @@
 | 数据 / 功能展示 | `MagicBento` | `peak-chart`、`glassy-dashboard`、`AnimatedList`、`TiltedCard` |
 | 玻璃拟态面板 | `GlassSurface` | `glass-folder-cards`、`liquid-glass-navbar`、`glassy-dashboard` |
 | 身份卡 / 票券 / 3D 翻面 | `ReflectiveCard` | `FlipCard` |
+| 挂绳证件卡 | `Lanyard` | `ReflectiveCard`、`FlipCard` |
 | 导航 | `PillNav` | `liquid-glass-navbar` |
 | 液态导航 | `GooeyNav` | `PillNav`、`liquid-glass-navbar` |
 | 应用 Dock | `Dock` | `PillNav`、`GooeyNav` |
@@ -60,6 +61,7 @@
 | 28 | `ClickSpark` | 操作与反馈 | 点击火花：短线 / 拖尾 / 圆点 / 星形四种形状，带重力、扇形扩散、辉光与光环 | 无 | 内联 | 中 |
 | 29 | `GooeyNav` | 导航与页面 | 液态导航：胶囊碎成液滴飞向新项，途中融合再聚形 | 无 | CSS 文件 | 难 |
 | 30 | `Dock` | 导航与页面 | 应用 Dock：指针靠近图标按弹簧放大、点击弹跳，右键弹出玻璃菜单 | Hugeicons | CSS 文件 | 难 |
+| 31 | `Lanyard` | 卡片与容器 | three.js 挂绳证件卡：布料摆动 / 拖拽抛掷 / 点击翻面 / 镭射卡面 | `three` | CSS 文件 | 难 |
 
 ## Vue 实装进度（0.1）
 
@@ -97,10 +99,11 @@
 | `ClickSpark` | `../../packages/vue/src/components/ClickSpark.vue` | `../../packages/vue/tests/click-spark.spec.ts` |
 | `GooeyNav` | `../../packages/vue/src/components/GooeyNav.vue` | `../../packages/vue/tests/gooey-nav.spec.ts` |
 | `Dock` | `../../packages/vue/src/components/Dock.vue` | `../../packages/vue/tests/dock.spec.ts` |
+| `Lanyard` | `../../packages/vue/src/components/Lanyard.vue` | `../../packages/vue/tests/lanyard.spec.ts` |
 
-全部 30 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
+全部 31 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
 
-后二十五个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
+后二十五个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
 
 > Vue 实装自带 CSS，不依赖 Tailwind；需要安装的依赖见下面「依赖安装」。
 
@@ -122,7 +125,7 @@ React 项目对应：`motion` + `@hugeicons/react`；`glassy-dashboard` 另需 `
 
 **样式形态分三类**：
 
-- **CSS 文件**（15 个）：源码旁有同名 `.css`，直接一起复制。
+- **CSS 文件**（16 个）：源码旁有同名 `.css`，直接一起复制。
 - **Tailwind**（`GridMotion`、`SwipeRow`、`Stepper`）：React 源码没有独立 CSS，样式写死在 JSX 的任意值类里；Vue 项目不用 Tailwind 时，直接复用对应 demo 里的等价 CSS（`grid-motion.html` / `swipe-row.html` / `stepper.html`），不要逐条翻译任意值类。`SwipeRow` 与 `Stepper` 的 Vue 实装已带提取好的同名 CSS。
 - **内联**（TSX）：样式在组件文件的 `<style>` / style 对象里，随源码一起搬；`liquid-glass-logo-reveal` 的容器另有 5 个 Tailwind 工具类，可手写成普通 CSS；`glassy-dashboard` 把整份 `dashboardStyles` 以 `<style>{dashboardStyles}</style>` 注入，不依赖 Tailwind。
 
@@ -396,3 +399,12 @@ React 项目对应：`motion` + `@hugeicons/react`；`glassy-dashboard` 另需 `
 - **关键 API**：`items`（`{ icon?, label?, onClick?, active?, badge?, menu? }`，用 `{ separator: true }` 分组）、`position`（`bottom` / `top` / `left` / `right`）、`theme`、`baseItemSize`（50）、`magnification`（70）、`distance`（200）、`panelHeight`（68）、`gap`（10）、`roundness`（0.5）、`spring`（`mass 0.1 / stiffness 150 / damping 12`）、`bounce`、`autoHide`、`tiles`、`showLabels`、`showIndicators`、`showBadges`、`badgeColor`、`accentColor`。
 - **移植要点**：放大是**弹簧积分**出来的：每个图标一个 `size / velocity` 状态，按指针到该图标的距离算目标尺寸，再用 `velocity = (velocity + h·k·(target − size)) / (1 + h·c + h²·k)` 逼近（`h = dt / 240` 的子步）。菜单是独立组件：玻璃层用 `clip-path: path(...)` + SVG 路径画带小尾巴的圆角面板，子菜单递归渲染。**指针坐标要换算成宿主内的布局像素**：页面被 CSS `zoom` 放大时 `getBoundingClientRect()` 返回的是放大后的值，跟布局坐标混用会让放大范围整体偏移。WAAPI 不可用时（jsdom 等）菜单动画直接落终态，不要抛错。
 - **注意**：面板放不下时整条 dock 会等比缩小到 0.4 倍（按父容器可用宽度算）。`autoHide` 打开时初始就是收起的，指针靠近对应边缘才展开。菜单支持右键 / 长按 450ms / 菜单键三种打开方式，键盘上下键切换、`ArrowRight` 开子菜单、`Esc` 关闭。图标是 Vue 组件（React 原件是节点）。
+
+## 31. Lanyard · 挂绳证件卡
+
+- **源码**：`Lanyard.jsx` + `Lanyard.css`（JavaScript + CSS 变体，约 750 行，含镭射 shader 与布料模拟）；**演示**：`lanyard.html`
+- **Vue 实装**：`../../packages/vue/src/components/Lanyard.vue`（已测试；常量 / shader / 几何 / 布料求解在 `../../packages/vue/src/composables/lanyardPhysics.ts`，引擎在 `useLanyard.ts`）
+- **适用**：身份卡 / 员工牌 / 活动票券的首屏展示；需要"卡片挂在绳上自然摆动、可拖拽甩动、点击翻面"的拟物交互。
+- **关键 API**：`frontImage`、`backImage`（缺省回退到正面图）、`strapImage`、`imageFit`（`cover` / `contain`）、`cardColor`（`#ffffff`）、`orientation`（`portrait` / `landscape`）、`finish`（`glossy` / `matte` / `holographic` / `metallic`）、`cornerRadius`（0.3）、`size`（0.6）、`anchor`（`left` / `center` / `right`）、`strapLength`（0.5）、`strapColor`（`#111111`）、`strapWidth`（0.65）、`metal`（`graphite` / `silver` / `gold`）、`gravity`（1）、`damping`（0.5）、`elasticity`（0.5）、`breeze`（0.5）、`interactive`、`intro`。Vue 没有 `className` / `style` prop（`class` / `style` 自动透传），也没有回调 prop（交互在组件内部完成）。
+- **移植要点**：整段 three.js 场景逐字保留——`ExtrudeGeometry` 卡片（含穿绳孔）、`CatmullRomCurve3` 挂绳带、`PMREMGenerator` 环境贴图、物理材质 + 镭射箔 shader 注入（`onBeforeCompile`）、4 节布料 + 刚体耦合（`solveSegment` / `solvePin`，子步 1/960）。Vue 把常量 / shader / 数值算法拆到 `lanyardPhysics.ts`（`// @ts-nocheck` 保留原算法），生命周期在 `useLanyard.ts`：`onMounted` 探测 WebGL 并建引擎，`getSettings()` 取值器 + 缓存 key 增量 `apply()`，逐帧状态是普通对象不进响应式；`prefers-reduced-motion` 关闭入场与风力；`webglcontextlost` 暂停 rAF、恢复后继续；卸载时释放几何 / 材质 / 纹理 / renderer 与全部监听 / observer。
+- **注意**：依赖 `three` 与 WebGL，父容器必须有明确高度。图像必须同源或允许 CORS（`img.crossOrigin = 'anonymous'`），否则纹理被污染；无 WebGL 时渲染静态卡面 / 挂绳兜底（根节点 `data-status="error"`），不会白屏。镭射效果由 ink 亮度驱动，浅色卡面几乎看不到箔光，想要明显镭射请用深色卡面图；同页 GPU 重特效建议不超过 2 个，移动端降低 `size` 与 `strapWidth`。

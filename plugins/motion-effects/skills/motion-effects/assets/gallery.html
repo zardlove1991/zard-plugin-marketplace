@@ -440,7 +440,7 @@
     <div class="brand">
       <span class="dot"></span>
       <b>Motion Effects</b>
-      <span>30 个特效 · Vue 3 优先 · 生产接入</span>
+      <span>31 个特效 · Vue 3 优先 · 生产接入</span>
     </div>
     <div class="header-note">
       <span>↑ ↓ 切换 · / 搜索</span>
@@ -694,6 +694,13 @@ const EFFECTS = [
     deps: ['Hugeicons'], demo: 'dock.html', source: 'react/components/ui/Dock.jsx',
     props: ['items', 'position / theme', 'baseItemSize / magnification / distance', 'panelHeight / gap / roundness', 'spring', 'autoHide / tiles / bounce'],
     note: '零第三方依赖（纯 DOM + CSS 变量 + WAAPI），菜单用 clip-path 玻璃层与 SVG 路径画小尾巴；指针坐标按布局像素换算，避免页面被 CSS zoom 放大时放大范围整体偏移。'
+  },
+  {
+    id: 'lanyard', name: 'Lanyard', zh: '挂绳证件卡', cat: '卡片与容器', vue: 'hard',
+    desc: 'three.js 挂绳证件卡：布料模拟的挂绳带动卡片摆动，可拖拽 / 翻面，卡面支持镭射与金属质感。',
+    deps: ['three'], demo: 'lanyard.html', source: 'react/components/ui/Lanyard.jsx',
+    props: ['frontImage / backImage / strapImage', 'imageFit / cardColor', 'orientation / finish / cornerRadius', 'size / anchor / strapLength', 'metal', 'gravity / damping / elasticity / breeze'],
+    note: '依赖 three 与 WebGL，父容器需明确高度；图像需同源或 CORS；无 WebGL 时静态卡面兜底。Vue 无 className prop，class / style 自动透传。'
   },
   {
     id: 'stepper', name: 'Stepper', zh: '分步引导', cat: '操作与反馈', vue: 'mid',

@@ -31,6 +31,7 @@ import StepperStage from '../../demos/StepperStage.vue'
 import ClickSparkStage from '../../demos/ClickSparkStage.vue'
 import GooeyNavStage from '../../demos/GooeyNavStage.vue'
 import DockStage from '../../demos/DockStage.vue'
+import LanyardStage from '../../demos/LanyardStage.vue'
 import StageFrame from './StageFrame.vue'
 import CustomizePanel from './CustomizePanel.vue'
 import PropTable from './PropTable.vue'
@@ -84,7 +85,8 @@ const STAGES = {
   stepper: StepperStage,
   'click-spark': ClickSparkStage,
   'gooey-nav': GooeyNavStage,
-  dock: DockStage
+  dock: DockStage,
+  lanyard: LanyardStage
 }
 
 /** 会劫持全局输入或需要整屏的组件：放进只渲染它自己的独立页面，再用 iframe 加载 */

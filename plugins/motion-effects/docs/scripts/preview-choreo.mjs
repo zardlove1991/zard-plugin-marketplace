@@ -287,5 +287,29 @@ export const CHOREO = {
       await page.mouse.move(width / 2, height / 2, { steps: 8 })
       await pause(page, 400)
     }
+  },
+
+  // 挂绳证件卡：拖住卡片甩一下，松手再轻点翻面，展示布料摆动与翻面
+  'lanyard': {
+    zoom: 1.1,
+    css: hide('.intro, .controls, .status'),
+    async run(page) {
+      const box = await page.locator('#stage').boundingBox()
+      if (!box) return
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      await page.mouse.move(x, y, { steps: 8 })
+      await pause(page, 500)
+      await page.mouse.down()
+      await page.mouse.move(x + 130, y + 40, { steps: 18 })
+      await pause(page, 500)
+      await page.mouse.move(x - 90, y - 20, { steps: 18 })
+      await pause(page, 500)
+      await page.mouse.move(x, y, { steps: 14 })
+      await page.mouse.up()
+      await pause(page, 1400)
+      await page.mouse.click(x, y)
+      await pause(page, 1200)
+    }
   }
 }
