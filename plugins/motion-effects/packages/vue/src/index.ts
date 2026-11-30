@@ -32,6 +32,15 @@ export { default as ClickSpark } from './components/ClickSpark.vue'
 export { default as GooeyNav } from './components/GooeyNav.vue'
 export { default as Dock } from './components/Dock.vue'
 export { default as DockMenu } from './components/DockMenu.vue'
+export { default as Lanyard } from './components/Lanyard.vue'
+export type {
+  LanyardAnchor,
+  LanyardFinish,
+  LanyardImageFit,
+  LanyardMetal,
+  LanyardOrientation,
+  LanyardSettings
+} from './composables/lanyardPhysics'
 export { MARK_21ST } from './composables/liquidGlassMark'
 export { ANIMATED_LIST_ITEMS, ANIMATED_LIST_ICONS } from './components/animatedListIcons'
 export {
