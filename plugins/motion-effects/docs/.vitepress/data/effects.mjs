@@ -1,5 +1,5 @@
 /**
- * 31 个特效的站点数据。
+ * 32 个特效的站点数据。
  * 与 references/catalog.md 保持一致；新增/修改特效时同时更新这里。
  * 也供 scripts/sync-assets.mjs 做构建期文件校验。
  */
@@ -232,6 +232,13 @@ export const EFFECTS = [
     deps: ['three'], demo: 'lanyard.html', source: 'react/components/ui/Lanyard.jsx',
     props: ['frontImage / backImage / strapImage', 'imageFit / cardColor', 'orientation / finish / cornerRadius', 'size / anchor / strapLength', 'metal', 'gravity / damping / elasticity / breeze'],
     note: '依赖 three 与 WebGL；父容器需明确高度。图像必须同源或允许 CORS，否则纹理被污染；无 WebGL 时渲染静态卡面兜底。Vue 实装把常量 / shader / 布料求解逐字搬到 lanyardPhysics.ts，引擎在 useLanyard.ts；class / style 自动透传，无 className prop；prefers-reduced-motion 下关闭入场与风力。'
+  },
+  {
+    id: 'circular-gallery', name: 'CircularGallery', zh: '环形画廊', cat: '卡片与容器', vue: 'hard', vueReady: true, height: 560,
+    desc: 'WebGL2 环形画廊：卡片沿弧线排布成环，可拖拽 / 滚轮移动、点击展开大图，支持波纹、边缘渐隐、灰度与自动漂移。',
+    deps: [], demo: 'circular-gallery.html', source: 'react/components/ui/CircularGallery.jsx',
+    props: ['items', 'bend / itemSize / itemAspect / gap', 'borderRadius / wave / fadeEdges / shadow', 'textColor / font / fontUrl', 'showTitles / scrollSpeed / scrollEase / snap', 'autoScroll / grayscale / openOnClick / intro'],
+    note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）；卡片用 SDF 圆角矩形在片元着色器里绘制，图像按 cover 裁切；图片必须同源或允许 CORS，否则纹理被污染；需要 WebGL2，拿不到时降级为提示文案。Vue 实装把常量 / shader / 字体解析放进 circularGalleryCore.ts，引擎在 useCircularGallery.ts，逐帧状态不进响应式。'
   }
 ]
 

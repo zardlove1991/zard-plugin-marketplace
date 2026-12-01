@@ -34,4 +34,5 @@ export const PREVIEWS = {
   'gooey-nav': { webm: '/previews/gooey-nav.webm', mp4: '/previews/gooey-nav.mp4', poster: '/previews/gooey-nav.webp' },
   'dock': { webm: '/previews/dock.webm', mp4: '/previews/dock.mp4', poster: '/previews/dock.webp' },
   'lanyard': { webm: '/previews/lanyard.webm', mp4: '/previews/lanyard.mp4', poster: '/previews/lanyard.webp' },
+  'circular-gallery': { webm: '/previews/circular-gallery.webm', mp4: '/previews/circular-gallery.mp4', poster: '/previews/circular-gallery.webp' },
 }

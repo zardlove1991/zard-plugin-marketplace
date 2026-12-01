@@ -32,6 +32,7 @@ import ClickSparkStage from '../../demos/ClickSparkStage.vue'
 import GooeyNavStage from '../../demos/GooeyNavStage.vue'
 import DockStage from '../../demos/DockStage.vue'
 import LanyardStage from '../../demos/LanyardStage.vue'
+import CircularGalleryStage from '../../demos/CircularGalleryStage.vue'
 import StageFrame from './StageFrame.vue'
 import CustomizePanel from './CustomizePanel.vue'
 import PropTable from './PropTable.vue'
@@ -86,7 +87,8 @@ const STAGES = {
   'click-spark': ClickSparkStage,
   'gooey-nav': GooeyNavStage,
   dock: DockStage,
-  lanyard: LanyardStage
+  lanyard: LanyardStage,
+  'circular-gallery': CircularGalleryStage
 }
 
 /** 会劫持全局输入或需要整屏的组件：放进只渲染它自己的独立页面，再用 iframe 加载 */

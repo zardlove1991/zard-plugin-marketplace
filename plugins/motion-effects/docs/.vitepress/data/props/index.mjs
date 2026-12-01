@@ -29,6 +29,7 @@ import clickSpark from './click-spark.mjs'
 import gooeyNav from './gooey-nav.mjs'
 import dock from './dock.mjs'
 import lanyard from './lanyard.mjs'
+import circularGallery from './circular-gallery.mjs'
 
 export const PROP_SCHEMAS = {
   'hold-button': holdButton,
@@ -57,7 +58,8 @@ export const PROP_SCHEMAS = {
   'click-spark': clickSpark,
   'gooey-nav': gooeyNav,
   dock: dock,
-  lanyard: lanyard
+  lanyard: lanyard,
+  'circular-gallery': circularGallery
 }
 
 /**

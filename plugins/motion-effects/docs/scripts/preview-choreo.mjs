@@ -311,5 +311,30 @@ export const CHOREO = {
       await page.mouse.click(x, y)
       await pause(page, 1200)
     }
+  },
+
+  // 环形画廊：横向拖拽走一圈，再点开一张卡片
+  'circular-gallery': {
+    zoom: 1.15,
+    css: hide('.intro, .controls, .status'),
+    async run(page, { width, height }) {
+      const box = await page.locator('#stage').boundingBox()
+      if (!box) return
+      const y = box.y + box.height / 2
+      // 先点开一张卡片看展开态，再拖回弧线上
+      await page.mouse.move(box.x + box.width / 2, y, { steps: 8 })
+      await pause(page, 400)
+      await page.mouse.click(box.x + box.width / 2, y)
+      await pause(page, 1200)
+      await page.keyboard.press('Escape')
+      await pause(page, 900)
+      await page.mouse.move(box.x + box.width * 0.72, y, { steps: 8 })
+      await pause(page, 300)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width * 0.28, y, { steps: 22 })
+      await pause(page, 500)
+      await page.mouse.up()
+      await pause(page, 900)
+    }
   }
 }
