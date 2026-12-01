@@ -220,34 +220,23 @@ void main() {
     return m ? parseFloat(m[1]) / 30 : 1;
   };
 
-  /* 用内联 SVG 造样例图，离线也能跑 */
-  const svgUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  const PALETTES = [
-    ['#1d2540', '#2a1d4d', '#7cf7d2'],
-    ['#2b1b3a', '#3a1f2c', '#ff8ec7'],
-    ['#122c33', '#1d3a2c', '#8affc1'],
-    ['#2d1f14', '#3a2a17', '#ffc46b'],
-    ['#1a1f3a', '#122a4d', '#8aa4ff'],
-    ['#331a1a', '#4d1f2d', '#ff9a8a']
+  /* 样例风景照放在 assets/scenes/ 下，与仓库其它演示共用同一批素材 */
+  const SCENES = [
+    { file: 'scene-10.jpg', text: '海岫', description: '越过松林望见远海' },
+    { file: 'scene-13.jpg', text: '鹅卵滩', description: '浮木与远山之间的浅滩' },
+    { file: 'scene-15.jpg', text: '溪瀑', description: '苔石之间的跌水' },
+    { file: 'scene-17.jpg', text: '林径', description: '穿过草甸的林间小道' },
+    { file: 'scene-29.jpg', text: '雪岭', description: '云下的连绵雪峰' },
+    { file: 'scene-46.jpg', text: '金丘', description: '蓝天下起伏的金色山丘' },
+    { file: 'scene-54.jpg', text: '云顶', description: '岩峰之上的流云' },
+    { file: 'scene-110.jpg', text: '暮野', description: '树影里的日落原野' },
+    { file: 'scene-116.jpg', text: '托斯卡纳', description: '柏树与山丘上的乡野' }
   ];
-  const TITLES = ['Bridge', 'Desk Setup', 'Waterfall', 'Strawberries', 'Deep Diving', 'Train Track'];
-  const ITEMS = TITLES.map((text, i) => {
-    const [a, b, accent] = PALETTES[i % PALETTES.length];
-    return {
-      text,
-      description: `${text} · 示例图 ${i + 1}`,
-      image: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
-        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/>
-        </linearGradient></defs>
-        <rect width="800" height="600" fill="url(#g)"/>
-        <circle cx="${140 + i * 90}" cy="180" r="150" fill="${accent}" opacity="0.16"/>
-        <circle cx="660" cy="440" r="190" fill="${accent}" opacity="0.10"/>
-        <rect x="60" y="470" width="${120 + i * 18}" height="8" rx="4" fill="${accent}"/>
-        <text x="60" y="540" fill="#ffffff" font-family="Arial, sans-serif" font-size="46" font-weight="bold">${text}</text>
-      </svg>`)
-    };
-  });
+  const ITEMS = SCENES.map(scene => ({
+    text: scene.text,
+    description: scene.description,
+    image: `assets/scenes/${scene.file}`
+  }));
 
   const stage = document.getElementById('stage');
   const statusEl = document.getElementById('status');

@@ -238,7 +238,7 @@ export const EFFECTS = [
     desc: 'WebGL2 环形画廊：卡片沿弧线排布成环，可拖拽 / 滚轮移动、点击展开大图，支持波纹、边缘渐隐、灰度与自动漂移。',
     deps: [], demo: 'circular-gallery.html', source: 'react/components/ui/CircularGallery.jsx',
     props: ['items', 'bend / itemSize / itemAspect / gap', 'borderRadius / wave / fadeEdges / shadow', 'textColor / font / fontUrl', 'showTitles / scrollSpeed / scrollEase / snap', 'autoScroll / grayscale / openOnClick / intro'],
-    note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）；卡片用 SDF 圆角矩形在片元着色器里绘制，图像按 cover 裁切；图片必须同源或允许 CORS，否则纹理被污染；需要 WebGL2，拿不到时降级为提示文案。Vue 实装把常量 / shader / 字体解析放进 circularGalleryCore.ts，引擎在 useCircularGallery.ts，逐帧状态不进响应式。'
+    note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）；卡片用 SDF 圆角矩形在片元着色器里绘制，图像按 cover 裁切；图片必须同源或允许 CORS，否则纹理被污染；需要 WebGL2，拿不到时降级为提示文案。演示与文档站共用 assets/demos/assets/scenes/ 下的风景照（Unsplash 源）。Vue 实装把常量 / shader / 字体解析放进 circularGalleryCore.ts，引擎在 useCircularGallery.ts，逐帧状态不进响应式。'
   }
 ]
 
