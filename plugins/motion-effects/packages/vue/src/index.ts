@@ -34,10 +34,16 @@ export { default as Dock } from './components/Dock.vue'
 export { default as DockMenu } from './components/DockMenu.vue'
 export { default as Lanyard } from './components/Lanyard.vue'
 export { default as CircularGallery } from './components/CircularGallery.vue'
+export { default as Stack } from './components/Stack.vue'
 export type {
   CircularGalleryItem,
   CircularGallerySettings
 } from './composables/circularGalleryCore'
+export type {
+  StackCard,
+  StackLayout,
+  StackSettings
+} from './composables/stackCore'
 export type {
   LanyardAnchor,
   LanyardFinish,
