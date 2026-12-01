@@ -620,9 +620,10 @@ void main() {
     state.target = slot * state.spacing;
     if (slot !== state.active) {
       state.active = slot;
-      const index = wrap(slot, settings.items.length);
-      captionText.textContent = settings.items[index].description ?? '';
     }
+    // 图注始终跟随当前居中的那张
+    const index = wrap(state.active, settings.items.length);
+    captionText.textContent = settings.items[index].description ?? '';
     wake();
   };
 
