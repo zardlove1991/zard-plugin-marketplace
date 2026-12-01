@@ -33,6 +33,11 @@ export { default as GooeyNav } from './components/GooeyNav.vue'
 export { default as Dock } from './components/Dock.vue'
 export { default as DockMenu } from './components/DockMenu.vue'
 export { default as Lanyard } from './components/Lanyard.vue'
+export { default as CircularGallery } from './components/CircularGallery.vue'
+export type {
+  CircularGalleryItem,
+  CircularGallerySettings
+} from './composables/circularGalleryCore'
 export type {
   LanyardAnchor,
   LanyardFinish,
