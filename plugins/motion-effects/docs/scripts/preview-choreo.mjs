@@ -336,5 +336,29 @@ export const CHOREO = {
       await page.mouse.up()
       await pause(page, 900)
     }
+  },
+
+  // 卡片堆：拖住最上面那张甩出去翻卡，再点一张
+  'stack': {
+    zoom: 1.6,
+    css: hide('.intro, .controls, .status'),
+    async run(page) {
+      const stage = await page.locator('#stage').boundingBox()
+      if (!stage) return
+      const x = stage.x + stage.width / 2
+      const y = stage.y + stage.height / 2
+      await page.mouse.move(x, y, { steps: 8 })
+      await pause(page, 500)
+      await page.mouse.down()
+      await page.mouse.move(x + 120, y - 50, { steps: 16 })
+      await pause(page, 400)
+      await page.mouse.move(x - 40, y + 20, { steps: 14 })
+      await pause(page, 300)
+      await page.mouse.up()
+      await pause(page, 1400)
+      // 再点一张，露出下面的卡片
+      await page.mouse.click(x, y)
+      await pause(page, 1400)
+    }
   }
 }

@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Stack</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 28px 16px;
+    background: radial-gradient(120% 120% at 50% 0%, #23232b, #111114 72%);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+    color: #e7e7ea;
+  }
+  .intro { text-align: center; margin: 0; }
+  .intro h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; }
+  .intro p { margin: 0; font-size: 13px; opacity: 0.62; }
+
+  /* ---------- 组件 ---------- */
+  .stack { position: relative; width: 100%; height: 100%; outline: none; }
+  .stack:focus-visible .stack-card[data-top] .stack-card-face { outline: 2px solid currentColor; outline-offset: 4px; }
+  .stack-card {
+    position: absolute; inset: 0;
+    will-change: transform; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .stack-card-face { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
+  .stack-card-content { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .stack-card-content img {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+    pointer-events: none; -webkit-user-drag: none;
+  }
+  .stack-card-shade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+
+  .stage {
+    position: relative;
+    width: 230px;
+    height: 280px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #26262f 0%, #1b1b21 100%);
+    box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.6);
+    /* 不裁剪：扇形 / 散落排布时后面的卡片会溢出卡片区 */
+  }
+  .stage-wrap {
+    position: relative;
+    padding: 34px 44px;
+  }
+  .stage__hint {
+    position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%);
+    margin: 0; font-size: 12px; opacity: .5; pointer-events: none; white-space: nowrap;
+  }
+
+  /* ---------- 控制面板 ---------- */
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; width: min(100%, 760px); }
+  .control { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .82; }
+  .control > span { letter-spacing: .02em; }
+  .control input[type="color"] { width: 30px; height: 26px; padding: 0; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
+  .control input[type="range"] { width: 110px; accent-color: #c8ff4d; }
+  .control input[type="checkbox"] { accent-color: #c8ff4d; }
+  .seg { display: inline-flex; gap: 2px; border-radius: 999px; padding: 3px; background: rgba(127, 127, 140, 0.16); }
+  .seg button {
+    border: none; border-radius: 999px; padding: 5px 11px;
+    background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .seg button.is-on { background: rgba(127, 127, 140, 0.34); }
+  .status { margin: 0; font: 500 12px/1.5 ui-monospace, monospace; opacity: .55; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="intro">
+    <h1>Stack</h1>
+    <p>卡片堆：拖拽翻卡、点击送到底下，支持扇形 / 层叠 / 上叠 / 散落四种排布</p>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="stage" id="stage">
+      <p class="stage__hint">拖拽或点击卡片</p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <label class="control">
+      <span>排布</span>
+      <span class="seg" id="seg-layout">
+        <button type="button" data-value="fan" class="is-on">扇形</button>
+        <button type="button" data-value="cascade">层叠</button>
+        <button type="button" data-value="deck">上叠</button>
+        <button type="button" data-value="pile">散落</button>
+      </span>
+    </label>
+    <label class="control"><span>可见数</span><input type="range" id="opt-visible" min="1" max="9" step="1" value="4" /></label>
+    <label class="control"><span>散开</span><input type="range" id="opt-spread" min="0" max="2" step="0.05" value="0.5" /></label>
+    <label class="control"><span>纵深</span><input type="range" id="opt-depth" min="0" max="1" step="0.05" value="0.5" /></label>
+    <label class="control"><span>圆角</span><input type="range" id="opt-radius" min="0" max="40" step="1" value="16" /></label>
+    <label class="control"><span>白边</span><input type="range" id="opt-frame" min="0" max="20" step="1" value="0" /></label>
+    <label class="control"><span>白边颜色</span><input type="color" id="opt-frame-color" value="#ffffff" /></label>
+    <label class="control"><span>倾斜</span><input type="range" id="opt-tilt" min="0" max="89" step="1" value="30" /></label>
+    <label class="control"><span>阈值</span><input type="range" id="opt-threshold" min="10" max="300" step="5" value="90" /></label>
+    <label class="control"><span>速度</span><input type="range" id="opt-speed" min="0.4" max="3" step="0.1" value="1" /></label>
+    <label class="control"><span>投影</span><input type="checkbox" id="opt-shadow" checked /></label>
+    <label class="control"><span>点击翻卡</span><input type="checkbox" id="opt-click" /></label>
+    <label class="control"><span>自动轮播</span><input type="checkbox" id="opt-autoplay" /></label>
+  </div>
+
+  <p class="status" id="status">拖拽或点击卡片</p>
+
+<script>
+(() => {
+  'use strict';
+
+  const ORIGINS = { fan: [0.9, 0.9], cascade: [0.5, 0.5], deck: [0.5, 0], pile: [0.5, 0.5] };
+  const EXITS = { fan: [1, -0.3], cascade: [0.8, 0.6], deck: [0, 1] };
+  const SHADOW = '0 14px 34px -10px rgba(0, 0, 0, 0.45), 0 3px 8px -2px rgba(0, 0, 0, 0.18)';
+  const CLICK_SLOP = 6;
+  const FLICK_SPEED = 650;
+  const LEAN_SPEED = 1300;
+  const LEAN_REACH = 260;
+  const PRESS_SCALE = 1.035;
+  const SPRINGS = {
+    place: [260, 24], settle: [320, 34], tuck: [240, 28],
+    face: [240, 30], lean: [240, 28], press: [420, 34], fling: [650, 42]
+  };
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const noise = seed => {
+    const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+    return value - Math.floor(value);
+  };
+
+  const placement = (layout, position, card, spread, depth) => {
+    if (layout === 'cascade') return { x: -position * spread * 28, y: -position * spread * 28, rotate: 0, scale: 1 - position * depth * 0.07 };
+    if (layout === 'deck') return { x: 0, y: -position * spread * 32, rotate: 0, scale: 1 - position * depth * 0.1 };
+    if (layout === 'pile') return {
+      x: (noise(card + 1) - 0.5) * spread * 56,
+      y: (noise(card + 2) - 0.5) * spread * 44,
+      rotate: (noise(card + 3) - 0.5) * spread * 40,
+      scale: 1 - position * depth * 0.03
+    };
+    return { x: 0, y: 0, rotate: position * spread * 8, scale: 1 - position * depth * 0.12 };
+  };
+
+  const releaseVelocity = (samples, time) => {
+    const recent = samples.filter(s => time - s[2] <= 100);
+    if (recent.length < 2) return [0, 0];
+    const first = recent[0];
+    const last = recent[recent.length - 1];
+    const elapsed = Math.max((last[2] - first[2]) / 1000, 0.008);
+    return [(last[0] - first[0]) / elapsed, (last[1] - first[1]) / elapsed];
+  };
+
+  /* ---------- 弹簧引擎：半隐式欧拉，参数与 React 原件一致 ---------- */
+  class Spring {
+    constructor(value) {
+      this.value = value;
+      this.target = value;
+      this.velocity = 0;
+      this.stiffness = 260;
+      this.damping = 24;
+      this.mass = 1;
+    }
+    set(value) { this.value = value; this.target = value; this.velocity = 0; }
+    to(target, stiffness, damping, velocity) {
+      this.target = target;
+      this.stiffness = stiffness;
+      this.damping = damping;
+      if (typeof velocity === 'number') this.velocity = velocity;
+    }
+    step(dt) {
+      // 大 stiffness 时要细分步长，否则会发散
+      const steps = Math.min(8, Math.max(1, Math.ceil(dt * 240)));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const force = -this.stiffness * (this.value - this.target) - this.damping * this.velocity;
+        this.velocity += (force / this.mass) * h;
+        this.value += this.velocity * h;
+      }
+      return this.value;
+    }
+    get settled() {
+      return Math.abs(this.value - this.target) < 0.01 && Math.abs(this.velocity) < 0.5;
+    }
+  }
+
+  /* ---------- 样例风景照 ---------- */
+  const SCENES = [
+    { file: 'scene-10.jpg', title: '海岫' },
+    { file: 'scene-13.jpg', title: '鹅卵滩' },
+    { file: 'scene-15.jpg', title: '溪瀑' },
+    { file: 'scene-17.jpg', title: '林径' },
+    { file: 'scene-29.jpg', title: '雪岭' },
+    { file: 'scene-46.jpg', title: '金丘' },
+    { file: 'scene-54.jpg', title: '云顶' },
+    { file: 'scene-110.jpg', title: '暮野' },
+    { file: 'scene-116.jpg', title: '托斯卡纳' }
+  ];
+
+  const stage = document.getElementById('stage');
+  const statusEl = document.getElementById('status');
+  const hint = stage.querySelector('.stage__hint');
+
+  const root = document.createElement('div');
+  root.className = 'stack';
+  root.tabIndex = 0;
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', '卡片堆');
+  stage.appendChild(root);
+  hint.remove();
+
+  const settings = {
+    layout: 'fan',
+    visible: 4,
+    spread: 0.5,
+    depth: 0.5,
+    radius: 16,
+    frame: 0,
+    frameColor: '#ffffff',
+    shadow: true,
+    tilt: 30,
+    threshold: 90,
+    speed: 1,
+    sendToBackOnClick: false,
+    autoplay: false,
+    autoplayDelay: 3000,
+    pauseOnHover: false
+  };
+
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+  const cards = SCENES.map((scene, index) => {
+    const el = document.createElement('div');
+    el.className = 'stack-card';
+    const face = document.createElement('div');
+    face.className = 'stack-card-face';
+    const content = document.createElement('div');
+    content.className = 'stack-card-content';
+    const img = document.createElement('img');
+    img.src = `assets/scenes/${scene.file}`;
+    img.alt = scene.title;
+    img.draggable = false;
+    content.appendChild(img);
+    const shade = document.createElement('div');
+    shade.className = 'stack-card-shade';
+    face.append(content, shade);
+    el.appendChild(face);
+    root.appendChild(el);
+    return {
+      index,
+      el,
+      face,
+      shade,
+      x: new Spring(0), y: new Spring(0), rotate: new Spring(0), scale: new Spring(1),
+      tiltX: new Spring(0), tiltY: new Spring(0), spin: new Spring(0), lift: new Spring(1),
+      grabX: 0.5, grabY: 0.5, z: 0, opacity: 1, shadeValue: 0
+    };
+  });
+
+  const count = cards.length;
+  let order = cards.map(c => c.index);
+  let drag = null;
+  let flying = new Map();
+  let raf = 0;
+  let last = 0;
+  let autoplayTimer = 0;
+  let hovered = false;
+
+  const springFor = (kind, velocity) => {
+    const [stiffness, damping] = SPRINGS[kind];
+    return {
+      stiffness: stiffness * settings.speed * settings.speed,
+      damping: damping * settings.speed,
+      velocity
+    };
+  };
+
+  const settleFace = index => {
+    const c = cards[index];
+    const s = springFor('face');
+    c.tiltX.to(0, s.stiffness, s.damping);
+    c.tiltY.to(0, s.stiffness, s.damping);
+    c.spin.to(0, s.stiffness, s.damping);
+    c.lift.to(1, s.stiffness, s.damping);
+  };
+
+  const placeCard = (index, position, { lift = 0, kind = 'place', velocity = null, keepZ = false } = {}) => {
+    const c = cards[index];
+    const shown = Math.min(position, settings.visible - 1);
+    const target = placement(settings.layout, shown, index, settings.spread, settings.depth);
+    if (lift > 0 && shown > 0) {
+      const ahead = placement(settings.layout, shown - 1, index, settings.spread, settings.depth);
+      target.x = mix(target.x, ahead.x, lift);
+      target.y = mix(target.y, ahead.y, lift);
+      target.rotate = mix(target.rotate, ahead.rotate, lift);
+      target.scale = mix(target.scale, ahead.scale, lift);
+    }
+    const s = springFor(kind, velocity);
+    c.x.to(target.x, s.stiffness, s.damping, velocity ? velocity[0] : undefined);
+    c.y.to(target.y, s.stiffness, s.damping, velocity ? velocity[1] : undefined);
+    c.rotate.to(target.rotate, s.stiffness, s.damping);
+    c.scale.to(target.scale, s.stiffness, s.damping);
+    settleFace(index);
+    c.opacity = position < settings.visible ? 1 : 0;
+    c.shadeValue = Math.min(0.6, shown * settings.depth * 0.14 * (1 - lift));
+    if (!keepZ) c.z = count - position;
+    start();
+  };
+
+  const placeAll = ({ lift = 0, released = -1, velocity = null, kind = 'place' } = {}) => {
+    order.forEach((index, position) => {
+      const flight = flying.get(index);
+      if (flight && !flight.turned) return;
+      if (drag && drag.moved && drag.card === index) return;
+      const isReleased = index === released;
+      placeCard(index, position, {
+        lift: position > 0 ? lift : 0,
+        kind: flight ? 'tuck' : isReleased ? 'settle' : kind,
+        velocity: isReleased ? velocity : null,
+        keepZ: !!flight
+      });
+    });
+  };
+
+  const commit = next => { order = next; start(); };
+
+  const sendToBack = (direction = null, velocity = null) => {
+    if (order.length < 2) return;
+    const top = order[0];
+    if (flying.has(top)) return;
+    const next = [...order.slice(1), top];
+    let [dx, dy] = direction || EXITS[settings.layout] || [Math.cos(noise(top + 9) * 6.283), Math.sin(noise(top + 9) * 6.283)];
+    const length = Math.hypot(dx, dy) || 1;
+    dx /= length; dy /= length;
+    const bounds = root.getBoundingClientRect();
+    const clearance = Math.min(bounds.width / Math.max(Math.abs(dx), 0.01), bounds.height / Math.max(Math.abs(dy), 0.01));
+    const home = placement(settings.layout, 0, top, settings.spread, settings.depth);
+    const travel = clearance * 1.12 + 40;
+    const out = [home.x + dx * travel, home.y + dy * travel];
+    const c = cards[top];
+    const s = springFor('fling', velocity);
+    const flight = { turned: false };
+    flying.set(top, flight);
+    c.z = count + 1;
+    c.x.to(out[0], s.stiffness, s.damping, velocity ? velocity[0] : undefined);
+    c.y.to(out[1], s.stiffness, s.damping, velocity ? velocity[1] : undefined);
+    settleFace(top);
+    commit(next);
+    setTimeout(() => {
+      if (!flight.turned) { flight.turned = true; const p = order.indexOf(top); if (p >= 0) placeCard(top, p, { kind: 'tuck' }); }
+      flying.delete(top);
+      const p = order.indexOf(top);
+      if (p >= 0) cards[top].z = count - p;
+    }, 420);
+  };
+
+  const lean = () => {
+    if (reduce || !drag) return;
+    const c = cards[drag.card];
+    const offsetX = c.x.value - drag.homeX;
+    const offsetY = c.y.value - drag.homeY;
+    const sideways = clamp(drag.vx / LEAN_SPEED, -1, 1) * 0.7 + clamp(offsetX / LEAN_REACH, -1, 1) * 0.3;
+    const upward = clamp(-drag.vy / LEAN_SPEED, -1, 1) * 0.7 + clamp(-offsetY / LEAN_REACH, -1, 1) * 0.3;
+    const s = springFor('lean');
+    c.tiltY.to(sideways * settings.tilt, s.stiffness, s.damping);
+    c.tiltX.to(upward * settings.tilt, s.stiffness, s.damping);
+    c.spin.to(clamp(offsetX / LEAN_REACH, -1, 1) * 6, s.stiffness, s.damping);
+  };
+
+  const onMove = event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    const c = cards[drag.card];
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < CLICK_SLOP) return;
+      drag.moved = true;
+      drag.originX = c.x.value - dx;
+      drag.originY = c.y.value - dy;
+      try { drag.element.setPointerCapture(drag.id); } catch { drag.capture = false; }
+      root.setAttribute('data-dragging', '');
+    }
+    c.x.set(drag.originX + dx);
+    c.y.set(drag.originY + dy);
+    drag.samples.push([event.clientX, event.clientY, event.timeStamp]);
+    if (drag.samples.length > 12) drag.samples.shift();
+    [drag.vx, drag.vy] = releaseVelocity(drag.samples, event.timeStamp);
+    lean();
+    const progress = clamp(Math.hypot(dx, dy) / Math.max(settings.threshold, 1), 0, 1);
+    if (Math.abs(progress - drag.progress) > 0.02) {
+      drag.progress = progress;
+      placeAll({ lift: progress * 0.4, kind: 'settle' });
+    }
+    start();
+  };
+
+  const onUp = event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const current = drag;
+    drag = null;
+    root.removeAttribute('data-dragging');
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if (!current.moved) {
+      if (event.type === 'pointerup' && settings.sendToBackOnClick) sendToBack(null);
+      else settleFace(current.card);
+      start();
+      return;
+    }
+    const dx = event.clientX - current.startX;
+    const dy = event.clientY - current.startY;
+    const [vx, vy] = releaseVelocity(current.samples, event.timeStamp);
+    const distance = Math.hypot(dx, dy);
+    const pace = Math.hypot(vx, vy);
+    const flick = pace > FLICK_SPEED && distance > 16 && vx * dx + vy * dy > 0;
+    if (event.type === 'pointerup' && count > 1 && (distance > settings.threshold || flick)) {
+      sendToBack(pace > 300 ? [vx, vy] : [dx, dy], [vx, vy]);
+    } else {
+      placeAll({ released: current.card, velocity: [clamp(vx, -3000, 3000), clamp(vy, -3000, 3000)] });
+    }
+    start();
+  };
+
+  const onDown = (event, index) => {
+    if (event.button !== 0 || drag) return;
+    if (order[0] !== index) return;
+    const c = cards[index];
+    const home = placement(settings.layout, 0, index, settings.spread, settings.depth);
+    const bounds = event.currentTarget.getBoundingClientRect();
+    c.grabX = clamp((event.clientX - bounds.left) / Math.max(bounds.width, 1), 0, 1);
+    c.grabY = clamp((event.clientY - bounds.top) / Math.max(bounds.height, 1), 0, 1);
+    if (!reduce) {
+      const s = springFor('press');
+      c.lift.to(PRESS_SCALE, s.stiffness, s.damping);
+    }
+    drag = {
+      card: index,
+      id: event.pointerId,
+      element: event.currentTarget,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: 0, originY: 0,
+      homeX: home.x, homeY: home.y,
+      vx: 0, vy: 0,
+      moved: false,
+      progress: 0,
+      samples: [[event.clientX, event.clientY, event.timeStamp]]
+    };
+    if (event.pointerType === 'mouse') event.preventDefault();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    start();
+  };
+
+  const render = () => {
+    const [ox, oy] = ORIGINS[settings.layout] || ORIGINS.fan;
+    for (const c of cards) {
+      const isTop = order[0] === c.index;
+      if (isTop) c.el.setAttribute('data-top', '');
+      else c.el.removeAttribute('data-top');
+      c.el.style.opacity = String(c.opacity);
+      c.el.style.zIndex = String(c.z);
+      c.el.style.transformOrigin = `${ox * 100}% ${oy * 100}% 0px`;
+      c.el.style.transform = `translate3d(${c.x.value}px, ${c.y.value}px, 0) rotate(${c.rotate.value}deg) scale(${c.scale.value})`;
+      c.el.style.cursor = isTop ? (drag && drag.moved ? 'grabbing' : 'grab') : 'default';
+      c.el.style.touchAction = isTop ? 'pan-y' : 'auto';
+      c.face.style.transformOrigin = `${c.grabX * 100}% ${c.grabY * 100}% 0px`;
+      c.face.style.transform = `perspective(800px) rotateX(${c.tiltX.value}deg) rotateY(${c.tiltY.value}deg) rotate(${c.spin.value}deg) scale(${c.lift.value})`;
+      c.face.style.borderRadius = `${settings.radius}px`;
+      c.face.style.padding = `${settings.frame}px`;
+      c.face.style.backgroundColor = settings.frame > 0 ? settings.frameColor : 'transparent';
+      c.face.style.boxShadow = settings.shadow ? SHADOW : 'none';
+      c.shade.style.opacity = String(c.shadeValue);
+    }
+  };
+
+  const tick = now => {
+    raf = 0;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+    last = now;
+    let moving = false;
+    for (const c of cards) {
+      for (const key of ['x', 'y', 'rotate', 'scale', 'tiltX', 'tiltY', 'spin', 'lift']) {
+        c[key].step(dt);
+        if (!c[key].settled) moving = true;
+      }
+    }
+    render();
+    if (moving) raf = requestAnimationFrame(tick);
+    else last = 0;
+  };
+
+  const start = () => {
+    if (raf) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  };
+
+  cards.forEach(c => c.el.addEventListener('pointerdown', event => onDown(event, c.index)));
+
+  root.addEventListener('keydown', event => {
+    if (event.target !== root) return;
+    if (['ArrowRight', 'ArrowDown', 'Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      sendToBack(null);
+    }
+  });
+
+  const scheduleAutoplay = () => {
+    clearTimeout(autoplayTimer);
+    if (!settings.autoplay || count < 2) return;
+    if (settings.pauseOnHover && hovered) return;
+    autoplayTimer = setTimeout(() => {
+      sendToBack(null);
+      scheduleAutoplay();
+    }, Math.max(300, settings.autoplayDelay));
+  };
+  root.addEventListener('mouseenter', () => { hovered = true; scheduleAutoplay(); });
+  root.addEventListener('mouseleave', () => { hovered = false; scheduleAutoplay(); });
+
+  /* ---------- 控制面板 ---------- */
+  const bindRange = (id, key, transform) => {
+    const input = document.getElementById(id);
+    const apply = () => {
+      const raw = Number(input.value);
+      settings[key] = transform ? transform(raw) : raw;
+      placeAll({});
+      start();
+    };
+    input.addEventListener('input', apply);
+    apply();
+  };
+  bindRange('opt-visible', 'visible');
+  bindRange('opt-spread', 'spread');
+  bindRange('opt-depth', 'depth');
+  bindRange('opt-radius', 'radius');
+  bindRange('opt-frame', 'frame');
+  bindRange('opt-tilt', 'tilt');
+  bindRange('opt-threshold', 'threshold');
+  bindRange('opt-speed', 'speed');
+
+  const bindColor = (id, key) => {
+    const input = document.getElementById(id);
+    input.addEventListener('input', () => { settings[key] = input.value; start(); });
+  };
+  bindColor('opt-frame-color', 'frameColor');
+
+  const bindCheck = (id, key) => {
+    const input = document.getElementById(id);
+    input.addEventListener('change', () => {
+      settings[key] = input.checked;
+      if (key === 'autoplay') scheduleAutoplay();
+      start();
+    });
+  };
+  bindCheck('opt-shadow', 'shadow');
+  bindCheck('opt-click', 'sendToBackOnClick');
+  bindCheck('opt-autoplay', 'autoplay');
+
+  const seg = document.getElementById('seg-layout');
+  seg.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b === button));
+    settings.layout = button.dataset.value;
+    root.setAttribute('data-layout', settings.layout);
+    placeAll({});
+    start();
+  });
+
+  placeAll({});
+  render();
+  start();
+})();
+</script>
+</body>
+</html>

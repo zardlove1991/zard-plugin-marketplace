@@ -1,5 +1,5 @@
 /**
- * 32 个特效的站点数据。
+ * 33 个特效的站点数据。
  * 与 references/catalog.md 保持一致；新增/修改特效时同时更新这里。
  * 也供 scripts/sync-assets.mjs 做构建期文件校验。
  */
@@ -239,6 +239,13 @@ export const EFFECTS = [
     deps: [], demo: 'circular-gallery.html', source: 'react/components/ui/CircularGallery.jsx',
     props: ['items', 'bend / itemSize / itemAspect / gap', 'borderRadius / wave / fadeEdges / shadow', 'textColor / font / fontUrl', 'showTitles / scrollSpeed / scrollEase / snap', 'autoScroll / grayscale / openOnClick / intro'],
     note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）；卡片用 SDF 圆角矩形在片元着色器里绘制，图像按 cover 裁切；图片必须同源或允许 CORS，否则纹理被污染；需要 WebGL2，拿不到时降级为提示文案。演示与文档站共用 assets/demos/assets/scenes/ 下的风景照（Unsplash 源）。Vue 实装把常量 / shader / 字体解析放进 circularGalleryCore.ts，引擎在 useCircularGallery.ts，逐帧状态不进响应式。'
+  },
+  {
+    id: 'stack', name: 'Stack', zh: '卡片堆', cat: '卡片与容器', vue: 'hard', vueReady: true, height: 420,
+    desc: '卡片堆：拖拽甩出翻卡、点击送到底下，四种排布（扇形 / 层叠 / 上叠 / 散落），带 3D 倾斜与自动轮播。',
+    deps: ['motion-v'], demo: 'stack.html', source: 'react/components/ui/Stack.jsx',
+    props: ['cards', 'layout', 'visible / spread / depth', 'radius / frame / frameColor / shadow', 'tilt / threshold / speed', 'sendToBackOnClick / autoplay / autoplayDelay / pauseOnHover'],
+    note: '依赖 motion（Vue 侧用 motion-v）：弹簧参数与 React 原件逐字对应（place 260/24、settle 320/34、tuck 240/28、face 240/30、lean 240/28、press 420/34、fling 650/42），速度按 speed² 缩放刚度、按 speed 缩放阻尼。拖拽中卡片跟着指针位移并按速度侧倾（tilt），超过 threshold 或快速甩动就翻到最底下。Vue 实装把 cards 从 React 节点换成 { image, alt, title } 数组 + #card 作用域插槽；onChange 换成 change 事件。'
   }
 ]
 

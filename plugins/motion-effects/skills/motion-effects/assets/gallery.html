@@ -440,7 +440,7 @@
     <div class="brand">
       <span class="dot"></span>
       <b>Motion Effects</b>
-      <span>32 个特效 · Vue 3 优先 · 生产接入</span>
+      <span>33 个特效 · Vue 3 优先 · 生产接入</span>
     </div>
     <div class="header-note">
       <span>↑ ↓ 切换 · / 搜索</span>
@@ -708,6 +708,13 @@ const EFFECTS = [
     deps: [], demo: 'circular-gallery.html', source: 'react/components/ui/CircularGallery.jsx',
     props: ['items', 'bend / itemSize / itemAspect / gap', 'borderRadius / wave / fadeEdges / shadow', 'textColor / font / fontUrl', 'showTitles / scrollSpeed / scrollEase / snap', 'autoScroll / grayscale / openOnClick / intro'],
     note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）；卡片用 SDF 圆角矩形在片元着色器里绘制，图像按 cover 裁切；图片必须同源或允许 CORS；需要 WebGL2。'
+  },
+  {
+    id: 'stack', name: 'Stack', zh: '卡片堆', cat: '卡片与容器', vue: 'hard',
+    desc: '卡片堆：拖拽甩出翻卡，四种排布（扇形 / 层叠 / 上叠 / 散落）+ 3D 倾斜 + 自动轮播。',
+    deps: ['motion'], demo: 'stack.html', source: 'react/components/ui/Stack.jsx',
+    props: ['cards', 'layout', 'visible / spread / depth', 'radius / frame / frameColor / shadow', 'tilt / threshold / speed', 'sendToBackOnClick / autoplay / autoplayDelay / pauseOnHover'],
+    note: '依赖 motion（Vue 侧用 motion-v）；弹簧参数与 React 原件逐字对应；扇形排布以右下角为原点旋转，容器不能裁剪溢出。'
   },
   {
     id: 'stepper', name: 'Stepper', zh: '分步引导', cat: '操作与反馈', vue: 'mid',

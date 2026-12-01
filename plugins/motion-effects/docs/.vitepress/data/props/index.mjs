@@ -30,6 +30,7 @@ import gooeyNav from './gooey-nav.mjs'
 import dock from './dock.mjs'
 import lanyard from './lanyard.mjs'
 import circularGallery from './circular-gallery.mjs'
+import stack from './stack.mjs'
 
 export const PROP_SCHEMAS = {
   'hold-button': holdButton,
@@ -59,7 +60,8 @@ export const PROP_SCHEMAS = {
   'gooey-nav': gooeyNav,
   dock: dock,
   lanyard: lanyard,
-  'circular-gallery': circularGallery
+  'circular-gallery': circularGallery,
+  stack: stack
 }
 
 /**

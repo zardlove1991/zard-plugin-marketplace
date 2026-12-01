@@ -1,4 +1,4 @@
-# 特效目录（32 个）
+# 特效目录（33 个）
 
 > 路径均相对 `skills/motion-effects/`。
 > **Vue 难度**：`易` ≈ 1–2 小时直译；`中` ≈ 半天，需处理 ref / 生命周期 / motion-v；`难` ≈ 1–2 天，含 WebGL / three.js / canvas 大组件。
@@ -64,6 +64,7 @@
 | 30 | `Dock` | 导航与页面 | 应用 Dock：指针靠近图标按弹簧放大、点击弹跳，右键弹出玻璃菜单 | Hugeicons | CSS 文件 | 难 |
 | 31 | `Lanyard` | 卡片与容器 | three.js 挂绳证件卡：布料摆动 / 拖拽抛掷 / 点击翻面 / 镭射卡面 | `three` | CSS 文件 | 难 |
 | 32 | `CircularGallery` | 卡片与容器 | WebGL2 环形画廊：卡片沿弧线排布，拖拽 / 滚轮移动、点击展开大图 | 无 | CSS 文件 | 难 |
+| 33 | `Stack` | 卡片与容器 | 卡片堆：拖拽甩出翻卡，四种排布（扇形 / 层叠 / 上叠 / 散落）+ 3D 倾斜 + 自动轮播 | `motion` | CSS 文件 | 难 |
 
 ## Vue 实装进度（0.1）
 
@@ -103,10 +104,11 @@
 | `Dock` | `../../packages/vue/src/components/Dock.vue` | `../../packages/vue/tests/dock.spec.ts` |
 | `Lanyard` | `../../packages/vue/src/components/Lanyard.vue` | `../../packages/vue/tests/lanyard.spec.ts` |
 | `CircularGallery` | `../../packages/vue/src/components/CircularGallery.vue` | `../../packages/vue/tests/circular-gallery.spec.ts` |
+| `Stack` | `../../packages/vue/src/components/Stack.vue` | `../../packages/vue/tests/stack.spec.ts` |
 
-全部 32 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
+全部 33 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
 
-后二十六个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
+后二十七个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
 
 > Vue 实装自带 CSS，不依赖 Tailwind；需要安装的依赖见下面「依赖安装」。
 
@@ -420,3 +422,12 @@ React 项目对应：`motion` + `@hugeicons/react`；`glassy-dashboard` 另需 `
 - **关键 API**：`items`（`{ image, text?, description?, alt? }`）、`bend`（3）、`itemSize`（1）、`itemAspect`（0.78）、`gap`（0.26）、`borderRadius`（0.05）、`wave`（1）、`fadeEdges`（0.12）、`shadow`（0.25）、`textColor`（`#ffffff`）、`font`（`bold 30px Figtree`）、`fontUrl`、`showTitles`、`scrollSpeed`（2）、`scrollEase`（0.05）、`snap`、`autoScroll`（0）、`grayscale`、`openOnClick`、`intro`、`dpr`。Vue 没有 `className` / `style` prop（`class` / `style` 自动透传），`onItemClick` / `onActiveChange` 换成 `item-click` / `active-change` 事件。
 - **移植要点**：整段 WebGL2 渲染逐字保留——顶点着色器做圆角矩形的透视弯曲与波纹位移，片元着色器用 SDF（`roundBox`）画卡片、投影与焦点环，图像按 cover 裁切；布局（`layout`）、命中测试（`hit`）、拖拽 / 滚轮 / 键盘逻辑与上游一致。Vue 把常量 / 着色器 / 字体解析拆到 `circularGalleryCore.ts`，生命周期在 `useCircularGallery.ts`：`onMounted` 建 WebGL2 上下文与 program，逐帧状态是普通对象不进响应式，`getSettings()` 取值器保证 props 改动即时生效；`prefers-reduced-motion` 跳过入场与波纹；卸载时释放 program / buffer / 纹理 / VAO 并移除全部监听 / observer。
 - **注意**：需要 WebGL2（拿不到时根节点 `data-status="error"`，不白屏）。图片必须同源或允许 CORS，否则纹理被污染。演示与文档站共用 `assets/demos/assets/scenes/` 下的风景照（Unsplash 源，经 picsum 下载）。父容器必须有明确高度。标题字体若用 `fontUrl` 指向外部样式表，需要网络；失败时退回 `font` 里写的字族。`Escape` 关大图依赖容器拿到焦点，容器本身不可聚焦，建议外层加键盘可达的替代入口。
+
+## 33. Stack · 卡片堆
+
+- **源码**：`Stack.jsx` + `Stack.css`（JavaScript + CSS 变体，约 610 行，含 7 组弹簧参数与拖拽状态机）；**演示**：`stack.html`
+- **Vue 实装**：`../../packages/vue/src/components/Stack.vue`（已测试；常量与纯函数在 `../../packages/vue/src/composables/stackCore.ts`，引擎在 `useStack.ts`）
+- **适用**：作品集 / 图片卡片堆 / 竖版封面翻页；需要"拖住最上面那张甩出去、露出下一张"的拟物交互。
+- **关键 API**：`cards`（React 节点数组）、`layout`（`fan` / `cascade` / `deck` / `pile`）、`visible`（4）、`spread`（0.5）、`depth`（0.5）、`radius`（16）、`frame`（0）、`frameColor`（`#ffffff`）、`shadow`（true）、`tilt`（30）、`threshold`（90）、`speed`（1）、`sendToBackOnClick`、`autoplay`、`autoplayDelay`（3000）、`pauseOnHover`、`onChange`。Vue 用 `cards: StackCard[]`（`{ image?, alt?, title? }`）+ `#card` 作用域插槽替代 React 节点数组；`onChange` 换成 `change` 事件。
+- **移植要点**：弹簧参数与 React 原件逐字对应——`place 260/24`、`settle 320/34`、`tuck 240/28`、`face 240/30`、`lean 240/28`、`press 420/34`、`fling 650/42`，速度按 `speed²` 缩放刚度、按 `speed` 缩放阻尼。拖拽时卡片跟指针位移，并按速度与位移侧倾（`tilt`，绕住手的那点转），松手时按拖拽距离与甩动速度决定翻卡或回弹。`fan` 排布以右下角为原点旋转，所以容器不能裁剪溢出，否则后面的卡片会被切掉。Vue 实装用 motion-v 的 `animate()` + `MotionValue` 驱动，逐帧状态不进响应式。
+- **注意**：依赖 `motion`（Vue 侧用 `motion-v`，需一并安装 peer `@vueuse/core`）。`visible` 之外的卡片透明但仍在 DOM 里，图片多时注意内存。`prefers-reduced-motion` 下不做 3D 侧倾、直接落位。父容器要留出溢出空间（扇形 / 散落排布时后面的卡片会超出卡片区）。
