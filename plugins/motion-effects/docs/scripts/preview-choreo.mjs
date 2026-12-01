@@ -360,5 +360,32 @@ export const CHOREO = {
       await page.mouse.click(x, y)
       await pause(page, 1400)
     }
+  },
+
+  // 幽灵光纤：指针扫过飘带展示焦点吸附，再点击送出一道光脉冲
+  'ghost-fibers': {
+    // 入场动画 2.6s，等它画完再开始编排
+    settle: 2800,
+    css:
+      hide('.intro, .stage__hint, .controls, .status') +
+      ' body { padding: 0 !important; gap: 0 !important; }' +
+      ' .stage { width: 100% !important; height: 100vh !important; min-height: 0 !important; border-radius: 0 !important; }',
+    async run(page) {
+      const stage = await page.locator('.stage').boundingBox()
+      if (!stage) return
+      const x = stage.x
+      const y = stage.y
+      const w = stage.width
+      const h = stage.height
+      await page.mouse.move(x + w * 0.3, y + h * 0.5, { steps: 8 })
+      await pause(page, 700)
+      await page.mouse.move(x + w * 0.66, y + h * 0.42, { steps: 18 })
+      await pause(page, 700)
+      await page.mouse.click(x + w * 0.5, y + h * 0.5)
+      await pause(page, 1500)
+      // 回到起点，让循环首尾衔接自然
+      await page.mouse.move(x + w * 0.3, y + h * 0.5, { steps: 16 })
+      await pause(page, 400)
+    }
   }
 }

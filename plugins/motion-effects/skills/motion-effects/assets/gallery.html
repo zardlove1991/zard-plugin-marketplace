@@ -717,6 +717,13 @@ const EFFECTS = [
     note: '依赖 motion（Vue 侧用 motion-v）；弹簧参数与 React 原件逐字对应；扇形排布以右下角为原点旋转，容器不能裁剪溢出。'
   },
   {
+    id: 'ghost-fibers', name: 'GhostFibers', zh: '幽灵光纤', cat: '氛围与装饰', vue: 'hard',
+    desc: 'WebGL2 幽灵光纤：发光纤维飘带沿曲线缠绕，可跟随鼠标聚焦、点击送出一道光脉冲，带景深、辉光与胶片颗粒。',
+    deps: [], demo: 'ghost-fibers.html', source: 'react/components/ui/GhostFibers.jsx',
+    props: ['glowColor / lineColor / secondaryColor', 'gradient / layers / waves / twist', 'threads / volume / spread / scale / rotation', 'perspective / density / thickness / fiberStyle', 'tips / foldGlow / speed / flow / rollSpeed', 'depthOfField / focusDepth / particles / sparkle', 'glow / brightness / vignette / grain', 'mouseInteraction / hoverEffect / mouseStrength / pulseOnClick', 'intro / lightMode / paused / dpr'],
+    note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）；飘带几何在顶点着色器里算，亮部经 5 级降采样 bloom 链后合成；需要 WebGL2，渲染分辨率封顶 2400px。'
+  },
+  {
     id: 'stepper', name: 'Stepper', zh: '分步引导', cat: '操作与反馈', vue: 'mid',
     desc: '分步引导：数字 / 圆点 / 条形指示器，横向与纵向布局，滑动切换与弹簧高度动画。',
     deps: ['Hugeicons'], demo: 'stepper.html', source: 'react/components/ui/Stepper.tsx',

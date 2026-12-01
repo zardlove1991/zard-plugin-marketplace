@@ -36,4 +36,5 @@ export const PREVIEWS = {
   'lanyard': { webm: '/previews/lanyard.webm', mp4: '/previews/lanyard.mp4', poster: '/previews/lanyard.webp' },
   'circular-gallery': { webm: '/previews/circular-gallery.webm', mp4: '/previews/circular-gallery.mp4', poster: '/previews/circular-gallery.webp' },
   'stack': { webm: '/previews/stack.webm', mp4: '/previews/stack.mp4', poster: '/previews/stack.webp' },
+  'ghost-fibers': { webm: '/previews/ghost-fibers.webm', mp4: '/previews/ghost-fibers.mp4', poster: '/previews/ghost-fibers.webp' },
 }

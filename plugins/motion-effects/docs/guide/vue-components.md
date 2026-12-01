@@ -1,6 +1,6 @@
 # Vue 组件（0.1）
 
-已有 33 个特效移植成 Vue 3 组件，详情页的预览台里直接渲染真实组件。其中 29 个（`HoldButton`、`SwipeRow`、`SpecularButton`、`TerminalReplay`、`PeakChart`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`）带「自定义」面板：改参数，预览实时跟着变，「代码」页签的用法片段只写出你改过的项。另外 4 个需要独占文档，放在 iframe 里加载：
+已有 34 个特效移植成 Vue 3 组件，详情页的预览台里直接渲染真实组件。其中 30 个（`HoldButton`、`SwipeRow`、`SpecularButton`、`TerminalReplay`、`PeakChart`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`、`GhostFibers`）带「自定义」面板：改参数，预览实时跟着变，「代码」页签的用法片段只写出你改过的项。另外 4 个需要独占文档，放在 iframe 里加载：
 
 | 组件 | 详情页 | 测试 |
 |---|---|---|
@@ -37,13 +37,14 @@
 | `Lanyard` | [挂绳证件卡](/effects/lanyard) | `packages/vue/tests/lanyard.spec.ts` |
 | `CircularGallery` | [环形画廊](/effects/circular-gallery) | `packages/vue/tests/circular-gallery.spec.ts` |
 | `Stack` | [卡片堆](/effects/stack) | `packages/vue/tests/stack.spec.ts` |
+| `GhostFibers` | [幽灵光纤](/effects/ghost-fibers) | `packages/vue/tests/ghost-fibers.spec.ts` |
 
 `ScrollLockedVideoHero` 会锁定所在页面的滚动，`GlassyDashboard` 是整屏工作区，`SplashCursor` 会铺满整个视口跟随光标，`Shredder` 需要一个固定宽度的父容器，四者的预览都放在 iframe 里；iframe 里跑的仍是同一个真实组件。
 
 ## 导入
 
 ```ts
-import { AIPromptBox, AnimatedList, CircularGallery, ClickSpark, Dock, GooeyNav, Lanyard, Stack, FlipCard, GhostCursor, GlassFolder, GlassIconReveal, GlassReveal21st, GlassSurface, GridMotion, MagicBento, PaperCrumple, PillNav, ReflectiveCard, RubberSegment, Signature, Stepper, TiltedCard, GlassyDashboard, HoldButton, LiquidNavbar, PeakChart, ScrollLockedVideoHero, Shredder, SpecularButton, SpotlightCard, SplashCursor, SwipeRow, TerminalReplay } from '@motion-effects/vue'
+import { AIPromptBox, AnimatedList, CircularGallery, ClickSpark, Dock, GhostFibers, GooeyNav, Lanyard, Stack, FlipCard, GhostCursor, GlassFolder, GlassIconReveal, GlassReveal21st, GlassSurface, GridMotion, MagicBento, PaperCrumple, PillNav, ReflectiveCard, RubberSegment, Signature, Stepper, TiltedCard, GlassyDashboard, HoldButton, LiquidNavbar, PeakChart, ScrollLockedVideoHero, Shredder, SpecularButton, SpotlightCard, SplashCursor, SwipeRow, TerminalReplay } from '@motion-effects/vue'
 import type { SwipeAction } from '@motion-effects/vue'
 ```
 
@@ -647,6 +648,30 @@ const cards: StackCard[] = [
 
 卡片堆：拖住最上面那张甩出去就能翻到下一张，支持扇形 / 层叠 / 上叠 / 散落四种排布、3D 侧倾与自动轮播。需要 `motion-v`（及其 peer `@vueuse/core`）。容器要留出溢出空间——扇形与散落排布时后面的卡片会伸出卡片区。
 
+### GhostFibers
+
+```vue
+<script setup lang="ts">
+import { GhostFibers } from '@motion-effects/vue'
+</script>
+
+<template>
+  <div style="width: 100%; height: 600px">
+    <GhostFibers
+      glow-color="#8b5cf6"
+      :layers="3"
+      :twist="1.2"
+      :threads="72"
+      fiber-style="dots"
+      :depth-of-field="0.85"
+      hover-effect="focus"
+    />
+  </div>
+</template>
+```
+
+WebGL2 幽灵光纤：发光纤维飘带沿曲线缠绕，鼠标移动时视角跟随并把焦平面拉到光标所在的飘带上，点击飘带会送出一道光脉冲。零第三方依赖；需要 WebGL2（拿不到时根节点标 `data-status="error"`）；渲染分辨率封顶 2400px，弱机建议把 `dpr` 降到 1；父容器需明确高度。
+
 ### CircularGallery
 
 ```vue
@@ -693,8 +718,8 @@ import { Lanyard } from '@motion-effects/vue'
 three.js 挂绳证件卡：布料模拟的挂绳带动卡片摆动，可拖拽 / 拉伸 / 抛掷，轻点翻面；`finish` 支持亮面 / 磨砂 / 镭射 / 金属。父容器需明确高度，图像要同源或允许 CORS；无 WebGL 时渲染静态卡面兜底。
 
 步骤内容用 `#step` 作用域插槽（`{ index, step, current, status }`），步序可用 `v-model:step` 受控；`indicator` 可切 `numbers` / `dots` / `bars`，`orientation="vertical"` 是左侧竖排（面板宽度 < 520px 时自动折叠成紧凑横向排布）。当前步的指示器是禁用的，`linear` 打开时只能点回走过的步骤。 按钮默认文案是中文（`上一步` / `下一步` / `完成`），需要英文时传 `back-button-text` / `next-button-text` / `complete-button-text`。
-- 后三十个与 React 原件有几处有意的行为差异，清单见上面那份 README 的「与 React 原件的差异」。
-- 三十三个组件都做了 SSR 安全处理，浏览器 API 只在 `onMounted` 或用户事件中访问。
+- 后三十一个与 React 原件有几处有意的行为差异，清单见上面那份 README 的「与 React 原件的差异」。
+- 三十四个组件都做了 SSR 安全处理，浏览器 API 只在 `onMounted` 或用户事件中访问。
 - `AIPromptBox` 用互斥的 `v-model:mode` 替代 React 的三个布尔开关，发出 `send` / `files-change` / `recording-stop` 等事件；图片只留一张，支持选择 / 粘贴 / 拖拽，文案用 `labels` 覆盖。
 - `Stepper` 用 `steps` 数组 + `#step` 作用域插槽替代 React 的 `children` 与 `<Step>` 子组件，步序走 `v-model:step`，发出 `step-change` / `final-step-completed`；指示器下方的滑块用弹簧曲线跟步；三个按钮的默认文案已中文化（React 原件仍是英文默认值）。
 - `ClickSpark` 没有 `className` prop（`class` / `style` 自动透传）；通过 ref 暴露 `spark(x, y)`；帧时间取 `performance.now()`，上游用 rAF 时间戳（后者在 jsdom 等环境会算出负的 elapsed）。
@@ -702,6 +727,7 @@ three.js 挂绳证件卡：布料模拟的挂绳带动卡片摆动，可拖拽 /
 - `Dock` 的 `icon` 传 Vue 组件（React 原件是节点），点了某一项发 `select` 事件；指针坐标按布局像素换算，避免页面被 CSS `zoom` 放大时放大范围整体偏移。
 - `Lanyard` 没有 `className` prop（`class` / `style` 自动透传），无事件（拖拽 / 翻面在组件内部完成）；常量 / shader / 布料求解搬到 `lanyardPhysics.ts`，引擎在 `useLanyard.ts`；无 WebGL 时静态卡面兜底。
 - `CircularGallery` 没有 `className` prop（`class` / `style` 自动透传），`onItemClick` / `onActiveChange` 换成 `item-click` / `active-change` 事件；常量 / 着色器 / 字体解析搬到 `circularGalleryCore.ts`，引擎在 `useCircularGallery.ts`；无 WebGL2 时根节点标 `data-status="error"`，不白屏。
+- `GhostFibers` 没有 `className` prop（`class` / `style` 自动透传），无事件；常量 / 着色器 / 矩阵工具搬到 `ghostFibersCore.ts`，引擎在 `useGhostFibers.ts`；无 WebGL2 时根节点标 `data-status="error"`，不白屏；`prefers-reduced-motion` 下不播入场、也不跟随鼠标。
 - `Stack` 的 `cards` 从 React 节点数组换成 `{ image, alt, title }` 数组 + `#card` 作用域插槽；`onChange` 换成 `change` 事件；常量 / 弹簧参数搬到 `stackCore.ts`，引擎在 `useStack.ts`，用 motion-v 的 `animate()` + `MotionValue` 驱动。
 - 当前是 workspace 私有包，未发布 npm；外部项目可复制 `packages/vue/src` 或等待发布。
 

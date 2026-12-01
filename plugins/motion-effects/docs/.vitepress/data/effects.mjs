@@ -246,6 +246,13 @@ export const EFFECTS = [
     deps: ['motion-v'], demo: 'stack.html', source: 'react/components/ui/Stack.jsx',
     props: ['cards', 'layout', 'visible / spread / depth', 'radius / frame / frameColor / shadow', 'tilt / threshold / speed', 'sendToBackOnClick / autoplay / autoplayDelay / pauseOnHover'],
     note: '依赖 motion（Vue 侧用 motion-v）：弹簧参数与 React 原件逐字对应（place 260/24、settle 320/34、tuck 240/28、face 240/30、lean 240/28、press 420/34、fling 650/42），速度按 speed² 缩放刚度、按 speed 缩放阻尼。拖拽中卡片跟着指针位移并按速度侧倾（tilt），超过 threshold 或快速甩动就翻到最底下。Vue 实装把 cards 从 React 节点换成 { image, alt, title } 数组 + #card 作用域插槽；onChange 换成 change 事件。'
+  },
+  {
+    id: 'ghost-fibers', name: 'GhostFibers', zh: '幽灵光纤', cat: '氛围与装饰', vue: 'hard', vueReady: true, height: 520,
+    desc: 'WebGL2 幽灵光纤：发光纤维飘带沿曲线缠绕，可跟随鼠标聚焦、点击送出一道光脉冲，带景深、辉光与胶片颗粒。',
+    deps: [], demo: 'ghost-fibers.html', source: 'react/components/ui/GhostFibers.jsx',
+    props: ['glowColor / lineColor / secondaryColor', 'gradient / layers / waves / twist', 'threads / volume / spread / scale / rotation', 'perspective / density / thickness / fiberStyle', 'tips / foldGlow / speed / flow / rollSpeed', 'depthOfField / focusDepth / particles / sparkle', 'glow / brightness / vignette / grain', 'mouseInteraction / hoverEffect / mouseStrength / pulseOnClick', 'intro / lightMode / paused / dpr'],
+    note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）：飘带几何在顶点着色器里算，每根纤维用 4 顶点条带画成点 / 短划 / 连续线；亮部经 5 级降采样 bloom 链后再与场景合成，浅色模式改走墨迹通道。需要 WebGL2，拿不到时根节点 data-status="error"；渲染分辨率封顶 2400px，弱机建议把 dpr 降到 1。Vue 实装把常量 / shader / 矩阵工具放进 ghostFibersCore.ts，引擎在 useGhostFibers.ts，逐帧状态不进响应式。'
   }
 ]
 

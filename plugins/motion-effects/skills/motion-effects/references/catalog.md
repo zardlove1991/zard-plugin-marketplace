@@ -65,6 +65,7 @@
 | 31 | `Lanyard` | 卡片与容器 | three.js 挂绳证件卡：布料摆动 / 拖拽抛掷 / 点击翻面 / 镭射卡面 | `three` | CSS 文件 | 难 |
 | 32 | `CircularGallery` | 卡片与容器 | WebGL2 环形画廊：卡片沿弧线排布，拖拽 / 滚轮移动、点击展开大图 | 无 | CSS 文件 | 难 |
 | 33 | `Stack` | 卡片与容器 | 卡片堆：拖拽甩出翻卡，四种排布（扇形 / 层叠 / 上叠 / 散落）+ 3D 倾斜 + 自动轮播 | `motion` | CSS 文件 | 难 |
+| 34 | `GhostFibers` | 氛围与装饰 | WebGL2 幽灵光纤：发光纤维飘带，鼠标聚焦 / 点击脉冲 + 景深 + 辉光 | 无 | CSS 文件 | 难 |
 
 ## Vue 实装进度（0.1）
 
@@ -105,10 +106,11 @@
 | `Lanyard` | `../../packages/vue/src/components/Lanyard.vue` | `../../packages/vue/tests/lanyard.spec.ts` |
 | `CircularGallery` | `../../packages/vue/src/components/CircularGallery.vue` | `../../packages/vue/tests/circular-gallery.spec.ts` |
 | `Stack` | `../../packages/vue/src/components/Stack.vue` | `../../packages/vue/tests/stack.spec.ts` |
+| `GhostFibers` | `../../packages/vue/src/components/GhostFibers.vue` | `../../packages/vue/tests/ghost-fibers.spec.ts` |
 
-全部 33 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
+全部 34 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
 
-后二十七个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
+后二十八个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`、`GhostFibers`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
 
 > Vue 实装自带 CSS，不依赖 Tailwind；需要安装的依赖见下面「依赖安装」。
 
@@ -431,3 +433,12 @@ React 项目对应：`motion` + `@hugeicons/react`；`glassy-dashboard` 另需 `
 - **关键 API**：`cards`（React 节点数组）、`layout`（`fan` / `cascade` / `deck` / `pile`）、`visible`（4）、`spread`（0.5）、`depth`（0.5）、`radius`（16）、`frame`（0）、`frameColor`（`#ffffff`）、`shadow`（true）、`tilt`（30）、`threshold`（90）、`speed`（1）、`sendToBackOnClick`、`autoplay`、`autoplayDelay`（3000）、`pauseOnHover`、`onChange`。Vue 用 `cards: StackCard[]`（`{ image?, alt?, title? }`）+ `#card` 作用域插槽替代 React 节点数组；`onChange` 换成 `change` 事件。
 - **移植要点**：弹簧参数与 React 原件逐字对应——`place 260/24`、`settle 320/34`、`tuck 240/28`、`face 240/30`、`lean 240/28`、`press 420/34`、`fling 650/42`，速度按 `speed²` 缩放刚度、按 `speed` 缩放阻尼。拖拽时卡片跟指针位移，并按速度与位移侧倾（`tilt`，绕住手的那点转），松手时按拖拽距离与甩动速度决定翻卡或回弹。`fan` 排布以右下角为原点旋转，所以容器不能裁剪溢出，否则后面的卡片会被切掉。Vue 实装用 motion-v 的 `animate()` + `MotionValue` 驱动，逐帧状态不进响应式。
 - **注意**：依赖 `motion`（Vue 侧用 `motion-v`，需一并安装 peer `@vueuse/core`）。`visible` 之外的卡片透明但仍在 DOM 里，图片多时注意内存。`prefers-reduced-motion` 下不做 3D 侧倾、直接落位。父容器要留出溢出空间（扇形 / 散落排布时后面的卡片会超出卡片区）。
+
+## 34. GhostFibers · 幽灵光纤
+
+- **源码**：`GhostFibers.jsx` + `GhostFibers.css`（JavaScript + CSS 变体，约 1090 行，含 6 段 GLSL 与 5 级 bloom 链）；**演示**：`ghost-fibers.html`
+- **Vue 实装**：`../../packages/vue/src/components/GhostFibers.vue`（已测试；常量 / 着色器 / 矩阵工具在 `../../packages/vue/src/composables/ghostFibersCore.ts`，引擎在 `useGhostFibers.ts`）
+- **适用**：产品页首屏 / 品牌氛围层 / 登录页背景；需要"发光纤维飘带随鼠标流动、点击泛起光脉冲"的观感。
+- **关键 API**：`glowColor`（`#8b5cf6`）、`lineColor`、`secondaryColor`、`gradient`（`depth` / `along` / `across`）、`layers`（3）、`waves`（1）、`twist`（1.2）、`threads`（72）、`volume`（0.7）、`spread`（1）、`scale`（1）、`rotation`（18）、`perspective`（0.65）、`density`（1）、`thickness`（1）、`fiberStyle`（`dots` / `dashes` / `lines`）、`tips`（0）、`foldGlow`（1）、`speed`（0.5）、`flow`（0.4）、`rollSpeed`（0.15）、`depthOfField`（0.85）、`focusDepth`（0）、`particles`（0.5）、`sparkle`（0.5）、`glow`（0.8）、`brightness`（1）、`vignette`（0.3）、`grain`（0.06）、`mouseInteraction`（true）、`hoverEffect`（`focus` / `part` / `none`）、`mouseStrength`（1）、`pulseOnClick`（true）、`intro`（true）、`lightMode`（false）、`paused`（false）、`dpr`、`className`。Vue 没有 `className` prop（`class` / `style` 自动透传），其余同名。
+- **移植要点**：整段 WebGL2 渲染逐字保留——飘带几何在顶点着色器里算（`centerLocal` / `twistAt` / `ribbonPoint`），每根纤维用 4 顶点条带画成点 / 短划 / 连续线，景深用圆圈弥散（CoC）近似；亮部经 5 级降采样 bloom 链后再与场景合成，`lightMode` 改走墨迹通道。鼠标命中靠对每条飘带采样 97 个点求最近点，命中后按 `hoverEffect` 决定是把焦平面拉过去（`focus`）还是把纤维拨开（`part`）。Vue 把常量 / 着色器 / 矩阵工具拆到 `ghostFibersCore.ts`，生命周期在 `useGhostFibers.ts`：`onMounted` 建 WebGL2 上下文与 program，逐帧状态是普通对象不进响应式，`getSettings()` 取值器保证 props 改动即时生效。
+- **注意**：需要 WebGL2（拿不到时根节点 `data-status="error"`，不白屏）。渲染分辨率封顶 2400px，弱机建议把 `dpr` 降到 1。`threads` × `density` 决定实例数（默认 72×260×3 约 5.6 万个点），调高前先看帧率。`prefers-reduced-motion` 下不播入场、也不跟随鼠标。父容器必须有明确高度。
