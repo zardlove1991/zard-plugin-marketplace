@@ -35,6 +35,7 @@ export { default as DockMenu } from './components/DockMenu.vue'
 export { default as Lanyard } from './components/Lanyard.vue'
 export { default as CircularGallery } from './components/CircularGallery.vue'
 export { default as Stack } from './components/Stack.vue'
+export { default as GhostFibers } from './components/GhostFibers.vue'
 export type {
   CircularGalleryItem,
   CircularGallerySettings
@@ -44,6 +45,15 @@ export type {
   StackLayout,
   StackSettings
 } from './composables/stackCore'
+export type {
+  GhostFibersFiberStyle,
+  GhostFibersGradient,
+  GhostFibersHoverEffect
+} from './composables/ghostFibersCore'
+export type {
+  GhostFibersSettings,
+  UseGhostFibersOptions
+} from './composables/useGhostFibers'
 export type {
   LanyardAnchor,
   LanyardFinish,
