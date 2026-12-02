@@ -32,6 +32,7 @@ import lanyard from './lanyard.mjs'
 import circularGallery from './circular-gallery.mjs'
 import stack from './stack.mjs'
 import ghostFibers from './ghost-fibers.mjs'
+import animatedIcon from './animated-icon.mjs'
 
 export const PROP_SCHEMAS = {
   'hold-button': holdButton,
@@ -63,7 +64,8 @@ export const PROP_SCHEMAS = {
   lanyard: lanyard,
   'circular-gallery': circularGallery,
   stack: stack,
-  'ghost-fibers': ghostFibers
+  'ghost-fibers': ghostFibers,
+  'animated-icon': animatedIcon
 }
 
 /**

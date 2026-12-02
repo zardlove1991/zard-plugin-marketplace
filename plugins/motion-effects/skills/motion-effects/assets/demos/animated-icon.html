@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>AnimatedIcon 微动画图标</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 32px 16px 48px;
+    background: radial-gradient(120% 120% at 50% 0%, #23232b, #111114 72%);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+    color: #e7e7ea;
+  }
+  .intro { text-align: center; margin: 0; }
+  .intro h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; }
+  .intro p { margin: 0; font-size: 13px; opacity: 0.62; }
+
+  /* ---------- 预览 ---------- */
+  .stage {
+    width: min(100%, 560px);
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(180deg, #26262f 0%, #1b1b21 100%);
+    box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.6);
+    padding: 28px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .stage__icon {
+    width: 96px;
+    height: 96px;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #7dd3fc;
+  }
+  .stage__icon > span {
+    display: inline-block;
+    overflow: hidden;
+    line-height: 0;
+  }
+  .stage__icon svg { display: block; }
+  .stage__name { font-size: 13px; opacity: 0.7; }
+
+  /* ---------- 控制面板 ---------- */
+  .panel {
+    width: min(100%, 560px);
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 16px 18px;
+    display: grid;
+    gap: 12px;
+  }
+  .row { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 12px; }
+  .row > label { font-size: 13px; opacity: 0.72; }
+  .row output { font-size: 12px; opacity: 0.6; min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+  select, input[type="color"] {
+    width: 100%;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  input[type="color"] { padding: 3px; }
+  input[type="range"] { width: 100%; accent-color: #7dd3fc; }
+  .switch { display: flex; align-items: center; gap: 8px; font-size: 13px; opacity: 0.8; }
+
+  /* ---------- 图标网格 ---------- */
+  .grid {
+    width: min(100%, 560px);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 8px;
+  }
+  .grid button {
+    aspect-ratio: 1;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    color: #cbd5e1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  }
+  .grid button:hover { background: rgba(255, 255, 255, 0.07); transform: translateY(-1px); }
+  .grid button[aria-pressed="true"] { border-color: #7dd3fc; background: rgba(125, 211, 252, 0.12); }
+  .grid button span { display: inline-block; line-height: 0; }
+  .grid button svg { display: block; }
+  .status { margin: 0; font-size: 12px; opacity: 0.5; }
+</style>
+</head>
+<body>
+  <div class="intro">
+    <h1>微动画图标</h1>
+    <p>300 个 Lottie 图标，悬停 / 点击 / 循环交互都由图标自带</p>
+  </div>
+
+  <div class="stage">
+    <div class="stage__icon" id="stageIcon"><span id="holder"></span></div>
+    <p class="stage__name" id="stageName">点赞 · heart</p>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <label for="mode">交互方式</label>
+      <select id="mode">
+        <option value="hover-replay">悬停重播（移入从头播一次）</option>
+        <option value="hover">悬停播放（移入正放，移出倒放）</option>
+        <option value="hover-loop">悬停循环（移入循环播，移出停）</option>
+        <option value="click-replay">点击重播</option>
+        <option value="click-toggle">点击切换（两种状态间切）</option>
+        <option value="loop">循环常播</option>
+      </select>
+      <output></output>
+    </div>
+    <div class="row">
+      <label for="size">尺寸</label>
+      <input id="size" type="range" min="16" max="96" step="4" value="48" />
+      <output id="sizeOut">48px</output>
+    </div>
+    <div class="row">
+      <label for="speed">播放速度</label>
+      <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1" />
+      <output id="speedOut">1×</output>
+    </div>
+    <div class="row">
+      <label for="color">描边色</label>
+      <input id="color" type="color" value="#7dd3fc" />
+      <output></output>
+    </div>
+    <div class="row">
+      <label for="loop">循环</label>
+      <label class="switch"><input id="loop" type="checkbox" /> 由交互方式推断</label>
+      <output></output>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <p class="status" id="status">选中图标后，把指针移上去试试</p>
+
+  <script src="./assets/lottie-player.js"></script>
+  <script src="./assets/lottie-icons.js"></script>
+  <script>
+    (function () {
+      var P = window.LottiePlayer;
+      var ICONS = window.LOTTIE_ICONS;
+      var META = window.LOTTIE_META;
+
+      var holder = document.getElementById('holder');
+      var stageName = document.getElementById('stageName');
+      var status = document.getElementById('status');
+      var grid = document.getElementById('grid');
+      var modeSelect = document.getElementById('mode');
+      var sizeInput = document.getElementById('size');
+      var sizeOut = document.getElementById('sizeOut');
+      var speedInput = document.getElementById('speed');
+      var speedOut = document.getElementById('speedOut');
+      var colorInput = document.getElementById('color');
+      var loopInput = document.getElementById('loop');
+
+      var currentName = 'heart';
+      var current = null; // { player, mode }
+      var atEnd = false;
+      var stopAfterCycle = false;
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function isHoverMode(mode) {
+        return mode === 'hover' || mode === 'hover-loop' || mode === 'hover-replay';
+      }
+
+      function buildPlayer(name, mode) {
+        if (current) {
+          current.player.destroy();
+          current = null;
+        }
+        holder.innerHTML = '';
+        atEnd = false;
+        stopAfterCycle = false;
+
+        var shouldLoop = loopInput.checked ? true : (mode === 'loop' || mode === 'hover-loop');
+        var shouldAutoplay = mode === 'loop' && !reduce;
+
+        var player = P.loadAnimation({
+          container: holder,
+          animationData: ICONS[name],
+          loop: shouldLoop,
+          autoplay: shouldAutoplay
+        });
+        player.setSpeed(parseFloat(speedInput.value));
+
+        var stopCycle = function () {
+          if (!stopAfterCycle) return;
+          stopAfterCycle = false;
+          player.goToAndStop(0);
+        };
+        player.addEventListener('loopComplete', stopCycle);
+        player.addEventListener('complete', stopCycle);
+
+        current = { player: player, mode: mode };
+        applySize();
+        applyColor();
+      }
+
+      function applySize() {
+        var size = sizeInput.value + 'px';
+        holder.style.width = size;
+        holder.style.height = size;
+        holder.style.setProperty('--mi-stroke', colorInput.value);
+        sizeOut.textContent = size;
+      }
+
+      function applyColor() {
+        holder.style.setProperty('--mi-stroke', colorInput.value);
+        holder.style.setProperty('--mi-fill', colorInput.value);
+      }
+
+      function toggle(toEnd) {
+        if (!current) return;
+        var player = current.player;
+        if (reduce) {
+          player.goToAndStop(toEnd ? player.totalFrames - 1 : 0);
+          return;
+        }
+        player.setDirection(toEnd ? 1 : -1);
+        player.play();
+      }
+
+      function startHover() {
+        if (!current || !isHoverMode(current.mode) || reduce) return;
+        var player = current.player;
+        stopAfterCycle = false;
+        if (current.mode === 'hover-replay') {
+          if (player.isPaused) {
+            player.setDirection(1);
+            player.playSegments([0, player.totalFrames]);
+          }
+          return;
+        }
+        player.setDirection(1);
+        player.play();
+      }
+
+      function endHover() {
+        if (!current || !isHoverMode(current.mode) || reduce) return;
+        var player = current.player;
+        if (current.mode === 'hover') {
+          player.setDirection(-1);
+          player.play();
+          return;
+        }
+        if (current.mode === 'hover-loop') {
+          if (!player.isPaused) return true;
+          player.goToAndStop(0);
+        }
+        return false;
+      }
+
+      holder.addEventListener('click', function () {
+        if (!current) return;
+        if (current.mode === 'click-toggle') {
+          atEnd = !atEnd;
+          toggle(atEnd);
+          status.textContent = atEnd ? '已切到末态' : '已切回初态';
+        } else if (current.mode === 'click-replay' && !reduce) {
+          current.player.setDirection(1);
+          current.player.playSegments([0, current.player.totalFrames]);
+        }
+      });
+
+      holder.addEventListener('mouseenter', function () { startHover(); });
+      holder.addEventListener('mouseleave', function () { stopAfterCycle = !!endHover(); });
+
+      function selectIcon(name) {
+        currentName = name;
+        stageName.textContent = (META[name] || name) + ' · ' + name;
+        buildPlayer(name, modeSelect.value);
+        var buttons = grid.querySelectorAll('button');
+        for (var i = 0; i < buttons.length; i++) {
+          buttons[i].setAttribute('aria-pressed', buttons[i].dataset.icon === name ? 'true' : 'false');
+        }
+      }
+
+      // 图标网格：每个小格子都是独立播放器，鼠标移上去就能看到动效
+      Object.keys(ICONS).forEach(function (name) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.icon = name;
+        button.title = META[name] || name;
+        var cell = document.createElement('span');
+        cell.setAttribute('data-motion-icon', '');
+        button.appendChild(cell);
+        grid.appendChild(button);
+
+        var player = null;
+        var mounted = false;
+        var mount = function () {
+          if (mounted) return;
+          mounted = true;
+          // 自带循环交互的图标（loading 等）在格子里直接循环播，静止帧是空的
+          var isLoop = (window.LOTTIE_INTERACTIONS || {})[name] === 'loop';
+          player = P.loadAnimation({
+            container: cell,
+            animationData: ICONS[name],
+            loop: isLoop,
+            autoplay: isLoop && !reduce
+          });
+          player.setSpeed(parseFloat(speedInput.value));
+        };
+        // 直接建好播放器：格子一开始就要看得见图标，悬停只是让它动起来
+        mount();
+        button.addEventListener('mouseenter', function () {
+          if (!player) return;
+          player.setDirection(1);
+          player.playSegments([0, player.totalFrames]);
+        });
+        button.addEventListener('click', function () { selectIcon(name); });
+      });
+
+      modeSelect.addEventListener('change', function () {
+        buildPlayer(currentName, modeSelect.value);
+      });
+      sizeInput.addEventListener('input', applySize);
+      colorInput.addEventListener('input', applyColor);
+      speedInput.addEventListener('input', function () {
+        speedOut.textContent = speedInput.value + '×';
+        if (current) current.player.setSpeed(parseFloat(speedInput.value));
+      });
+      loopInput.addEventListener('change', function () {
+        buildPlayer(currentName, modeSelect.value);
+      });
+
+      // 播放器注入的样式以 [data-motion-icon] 为作用域，容器要带上这个标记
+      holder.setAttribute('data-motion-icon', '');
+      P.injectStyles(holder);
+      selectIcon('heart');
+      sizeOut.textContent = '48px';
+      speedOut.textContent = '1×';
+    })();
+  </script>
+</body>
+</html>

@@ -387,5 +387,29 @@ export const CHOREO = {
       await page.mouse.move(x + w * 0.3, y + h * 0.5, { steps: 16 })
       await pause(page, 400)
     }
+  },
+
+  // 微动画图标：大预览悬停重播，再扫过几个网格格子让它们各自动起来
+  'animated-icon': {
+    zoom: 1.15,
+    css: hide('.intro') + ' body { padding: 0 !important; }',
+    async run(page) {
+      const icon = await page.locator('.stage__icon').boundingBox()
+      if (icon) {
+        await page.mouse.move(icon.x + icon.width / 2, icon.y + icon.height / 2, { steps: 10 })
+        await pause(page, 900)
+      }
+      const cells = await page.locator('.grid button').all()
+      for (const cell of cells.slice(0, 6)) {
+        const box = await cell.boundingBox()
+        if (!box) continue
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 })
+        await pause(page, 520)
+      }
+      if (icon) {
+        await page.mouse.move(icon.x + icon.width / 2, icon.y + icon.height / 2, { steps: 14 })
+        await pause(page, 700)
+      }
+    }
   }
 }

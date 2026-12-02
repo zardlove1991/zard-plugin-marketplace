@@ -1,4 +1,4 @@
-# 特效目录（33 个）
+# 特效目录（35 个）
 
 > 路径均相对 `skills/motion-effects/`。
 > **Vue 难度**：`易` ≈ 1–2 小时直译；`中` ≈ 半天，需处理 ref / 生命周期 / motion-v；`难` ≈ 1–2 天，含 WebGL / three.js / canvas 大组件。
@@ -27,6 +27,7 @@
 | AI 对话输入框 | `AIPromptBox` | — |
 | 分步引导 / 引导流程 | `Stepper` | — |
 | 点击反馈 / 火花 | `ClickSpark` | — |
+| 微交互动效图标 | `AnimatedIcon` | — |
 
 ## 总表
 
@@ -65,6 +66,7 @@
 | 31 | `Lanyard` | 卡片与容器 | three.js 挂绳证件卡：布料摆动 / 拖拽抛掷 / 点击翻面 / 镭射卡面 | `three` | CSS 文件 | 难 |
 | 32 | `CircularGallery` | 卡片与容器 | WebGL2 环形画廊：卡片沿弧线排布，拖拽 / 滚轮移动、点击展开大图 | 无 | CSS 文件 | 难 |
 | 33 | `Stack` | 卡片与容器 | 卡片堆：拖拽甩出翻卡，四种排布（扇形 / 层叠 / 上叠 / 散落）+ 3D 倾斜 + 自动轮播 | `motion` | CSS 文件 | 难 |
+| 35 | `AnimatedIcon` | 操作与反馈 | 300 个 Lottie 微动画图标：悬停 / 点击 / 循环交互自带，支持受控状态与主题色 | 无（图标数据 MIT） | CSS 文件 | 中 |
 | 34 | `GhostFibers` | 氛围与装饰 | WebGL2 幽灵光纤：发光纤维飘带，鼠标聚焦 / 点击脉冲 + 景深 + 辉光 | 无 | CSS 文件 | 难 |
 
 ## Vue 实装进度（0.1）
@@ -108,7 +110,7 @@
 | `Stack` | `../../packages/vue/src/components/Stack.vue` | `../../packages/vue/tests/stack.spec.ts` |
 | `GhostFibers` | `../../packages/vue/src/components/GhostFibers.vue` | `../../packages/vue/tests/ghost-fibers.spec.ts` |
 
-全部 34 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
+全部 35 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
 
 后二十八个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`、`GhostFibers`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
 

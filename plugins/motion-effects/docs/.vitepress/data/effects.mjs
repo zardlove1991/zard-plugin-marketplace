@@ -1,5 +1,5 @@
 /**
- * 33 个特效的站点数据。
+ * 35 个特效的站点数据。
  * 与 references/catalog.md 保持一致；新增/修改特效时同时更新这里。
  * 也供 scripts/sync-assets.mjs 做构建期文件校验。
  */
@@ -246,6 +246,13 @@ export const EFFECTS = [
     deps: ['motion-v'], demo: 'stack.html', source: 'react/components/ui/Stack.jsx',
     props: ['cards', 'layout', 'visible / spread / depth', 'radius / frame / frameColor / shadow', 'tilt / threshold / speed', 'sendToBackOnClick / autoplay / autoplayDelay / pauseOnHover'],
     note: '依赖 motion（Vue 侧用 motion-v）：弹簧参数与 React 原件逐字对应（place 260/24、settle 320/34、tuck 240/28、face 240/30、lean 240/28、press 420/34、fling 650/42），速度按 speed² 缩放刚度、按 speed 缩放阻尼。拖拽中卡片跟着指针位移并按速度侧倾（tilt），超过 threshold 或快速甩动就翻到最底下。Vue 实装把 cards 从 React 节点换成 { image, alt, title } 数组 + #card 作用域插槽；onChange 换成 change 事件。'
+  },
+  {
+    id: 'animated-icon', name: 'AnimatedIcon', zh: '微动画图标', cat: '操作与反馈', vue: 'mid', vueReady: true, height: 620,
+    desc: '300 个 Lottie 微动画图标：悬停、点击、循环的交互由图标自带，支持受控状态、主题色、速度与减少动态效果。',
+    deps: ['Lottie 数据'], demo: 'animated-icon.html', source: 'react/components/ui/AnimatedIcon.jsx',
+    props: ['name', 'interaction', 'active', 'size', 'speed', 'strokeColor / fillColor', 'loop / autoplay', 'ariaLabel'],
+    note: '图标数据来自 useAnimations（MIT，代码与动画都覆盖，署名非必需）；Vue 侧把上游与 React 无关的播放器内核（矩阵 / 贝塞尔 / 形状渲染）vendored 进来，不依赖 lottie-web，播放器本身约 8 kB gzip，300 个图标按需动态加载，单个约 2.7 KB。交互有 6 种：loop / click-toggle / click-replay / hover / hover-loop / hover-replay，不传 interaction 就用图标自带的那种。主题色走 CSS 变量 --mi-stroke / --mi-fill，默认继承文字颜色。prefers-reduced-motion 下不自动循环播放，交互切换直接跳到末态。Vue 实装比 React 原件多一个 active 受控属性与 toggle 事件。'
   },
   {
     id: 'ghost-fibers', name: 'GhostFibers', zh: '幽灵光纤', cat: '氛围与装饰', vue: 'hard', vueReady: true, height: 520,

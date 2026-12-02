@@ -30,6 +30,20 @@ const hint = (prop: PropDef) =>
   `${label(prop)}（${prop.name}）${prop.desc ? '：' + prop.desc : ''}`
 
 const unit = (prop: PropDef) => (prop.unit ? ` ${prop.unit}` : '')
+
+/**
+ * 颜色控件的值必须是合法十六进制，否则浏览器会报「不是合法颜色」。
+ * 有些属性的默认色是「留空 = 继承文字色」，面板上先显示黑色色块，
+ * 用户真的挑了颜色才写回模型。
+ */
+const HEX = /^#[0-9a-fA-F]{6}$/
+const colorFallback = (prop: PropDef) => {
+  const value = String(values[prop.name] ?? '')
+  return HEX.test(value) ? value : '#000000'
+}
+const onColorInput = (prop: PropDef, event: Event) => {
+  values[prop.name] = (event.target as HTMLInputElement).value
+}
 const display = (prop: PropDef) => {
   const value = values[prop.name]
   return typeof value === 'number' ? String(Math.round(value * 100) / 100) : String(value ?? '')
@@ -107,7 +121,12 @@ const display = (prop: PropDef) => {
         </select>
 
         <label v-else-if="prop.control === 'color'" class="ctl__color">
-          <input v-model="values[prop.name]" type="color" :aria-label="label(prop)" />
+          <input
+            :value="colorFallback(prop)"
+            type="color"
+            :aria-label="label(prop)"
+            @input="onColorInput(prop, $event)"
+          />
           <code>{{ values[prop.name] }}</code>
         </label>
       </div>

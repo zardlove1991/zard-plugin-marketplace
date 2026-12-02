@@ -35,6 +35,7 @@ import LanyardStage from '../../demos/LanyardStage.vue'
 import CircularGalleryStage from '../../demos/CircularGalleryStage.vue'
 import StackStage from '../../demos/StackStage.vue'
 import GhostFibersStage from '../../demos/GhostFibersStage.vue'
+import AnimatedIconStage from '../../demos/AnimatedIconStage.vue'
 import StageFrame from './StageFrame.vue'
 import CustomizePanel from './CustomizePanel.vue'
 import PropTable from './PropTable.vue'
@@ -92,7 +93,8 @@ const STAGES = {
   lanyard: LanyardStage,
   'circular-gallery': CircularGalleryStage,
   stack: StackStage,
-  'ghost-fibers': GhostFibersStage
+  'ghost-fibers': GhostFibersStage,
+  'animated-icon': AnimatedIconStage
 }
 
 /** 会劫持全局输入或需要整屏的组件：放进只渲染它自己的独立页面，再用 iframe 加载 */

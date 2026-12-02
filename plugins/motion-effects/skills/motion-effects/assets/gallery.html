@@ -717,6 +717,13 @@ const EFFECTS = [
     note: '依赖 motion（Vue 侧用 motion-v）；弹簧参数与 React 原件逐字对应；扇形排布以右下角为原点旋转，容器不能裁剪溢出。'
   },
   {
+    id: 'animated-icon', name: 'AnimatedIcon', zh: '微动画图标', cat: '操作与反馈', vue: 'mid',
+    desc: '300 个 Lottie 微动画图标：悬停、点击、循环的交互由图标自带，支持受控状态与主题色。',
+    deps: ['Lottie 数据'], demo: 'animated-icon.html', source: 'react/components/ui/AnimatedIcon.jsx',
+    props: ['name', 'interaction', 'active', 'size', 'speed', 'strokeColor / fillColor', 'loop / autoplay', 'ariaLabel'],
+    note: '图标数据来自 useAnimations（MIT，代码与动画都覆盖，署名非必需）；Vue 侧把上游与 React 无关的播放器内核 vendored 进来，不依赖 lottie-web（约 8 kB gzip），300 个图标按需动态加载，单个约 2.7 KB。交互有 6 种：loop / click-toggle / click-replay / hover / hover-loop / hover-replay，不传 interaction 就用图标自带的那种。主题色走 CSS 变量 --mi-stroke / --mi-fill。prefers-reduced-motion 下不自动循环播放。'
+  },
+  {
     id: 'ghost-fibers', name: 'GhostFibers', zh: '幽灵光纤', cat: '氛围与装饰', vue: 'hard',
     desc: 'WebGL2 幽灵光纤：发光纤维飘带沿曲线缠绕，可跟随鼠标聚焦、点击送出一道光脉冲，带景深、辉光与胶片颗粒。',
     deps: [], demo: 'ghost-fibers.html', source: 'react/components/ui/GhostFibers.jsx',
