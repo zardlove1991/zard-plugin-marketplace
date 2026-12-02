@@ -175,3 +175,17 @@ export type {
   TerminalLine,
   TerminalActive
 } from './composables/useTerminalReplay'
+export { default as AnimatedIcon } from './components/AnimatedIcon.vue'
+export {
+  loadAnimatedIcon,
+  loadAnimatedIconCatalog
+} from './icons/registry'
+export type {
+  AnimatedIconCatalog,
+  AnimatedIconData,
+  AnimatedIconMeta
+} from './icons/registry'
+export type {
+  AnimatedIconInteraction,
+  LottieAnimationData
+} from './lottie/player'

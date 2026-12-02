@@ -1,0 +1,24 @@
+/* 动画图标容器：播放器把 SVG 直接挂在 .mi-icon 里面 */
+.mi-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: hidden;
+  line-height: 0;
+  vertical-align: middle;
+  color: inherit;
+}
+
+.mi-icon > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 主题色：默认继承文字色，也可用 --mi-stroke / --mi-fill 覆盖 */
+.mi-icon[data-motion-icon] path[stroke^='rgb']:not([stroke='rgb(255,255,255)']) {
+  stroke: var(--mi-stroke, currentColor);
+}
+
+.mi-icon[data-motion-icon] path[fill='rgb(0,0,0)'] {
+  fill: var(--mi-fill, var(--mi-stroke, currentColor));
+}
