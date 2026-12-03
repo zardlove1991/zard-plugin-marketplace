@@ -1,8 +1,13 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitepress'
 import { EFFECTS } from './data/effects.mjs'
 import { REPO } from './data/nav.mjs'
 
 const base = process.env.DOCS_BASE || '/'
+
+// 包的 exports 指向 dist/（给使用者用）；文档站一律吃源码，
+// 这样 CI 不必先构建产物、本地改组件也能直接热更新。
+const VUE_SRC = fileURLToPath(new URL('../../packages/vue/src', import.meta.url))
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -71,5 +76,18 @@ export default defineConfig({
     pageData.description = effect.desc
     // 动态页由 data/effects.mjs 驱动，不提供模板文件的 editLink
     pageData.frontmatter.editLink = false
+  },
+  vite: {
+    resolve: {
+      alias: [
+        { find: /^@motion-effects\/vue$/, replacement: `${VUE_SRC}/index.ts` },
+        { find: /^@motion-effects\/vue\/icons$/, replacement: `${VUE_SRC}/icons/index.ts` },
+        { find: /^@motion-effects\/vue\/lottie$/, replacement: `${VUE_SRC}/lottie/index.ts` },
+        {
+          find: /^@motion-effects\/vue\/components\/([\w.-]+)$/,
+          replacement: `${VUE_SRC}/components/$1.vue`
+        }
+      ]
+    }
   }
 })
