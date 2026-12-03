@@ -37,11 +37,29 @@ const usage = props.schema
   ? useUsage({ schema: props.schema, values, all: computed(() => showAll.value) })
   : null
 
-/** 命令行两行：第一行注释，其后每条命令 */
+/** 不随包安装的可选 peer：用到对应组件才需要 */
+const OPTIONAL_PEERS = new Set(['three', 'gsap', '@fontsource-variable/manrope'])
+/** deps 里可能混着说明性条目（如「Lottie 数据」），只有真正的包名才拼进命令 */
+const PKG_NAME = /^(@[\w.-]+\/)?[\w.-]+$/
+
+/** 命令行：装发布包（推荐）+ 复制源码时的自装依赖 */
 const installLines = computed(() => {
-  const lines: [string, string][] = [['# 组件是源码形式，由项目自己的 Vite 编译', '']]
-  if (props.schema?.deps.length) {
-    lines.push(['pnpm add', ` ${props.schema.deps.join(' ')}`])
+  const deps = (props.schema?.deps ?? []).filter(dep => PKG_NAME.test(dep))
+  const optionalPeers = deps.filter(dep => OPTIONAL_PEERS.has(dep))
+  const requiredDeps = deps.filter(dep => !OPTIONAL_PEERS.has(dep))
+  const lines: [string, string][] = [
+    ['# 装发布包（推荐）', ''],
+    ['pnpm add', ' @motion-effects/vue']
+  ]
+  if (optionalPeers.length) {
+    lines.push(['# 该组件还要可选 peer，用到才装', ''], ['pnpm add', ` ${optionalPeers.join(' ')}`])
+  }
+  if (requiredDeps.length) {
+    lines.push(
+      [' ', ''],
+      ['# 改成复制源码进项目时，这些依赖由项目自己装', ''],
+      ['pnpm add', ` ${requiredDeps.join(' ')}`]
+    )
   }
   return lines
 })
@@ -82,15 +100,17 @@ const links = [
       </header>
       <div class="fx-panel__body">
         <p class="fx-prose">
-          包是 workspace 私有包，组件以源码形式交付。把
+          组件已发布到 npm（<code>@motion-effects/vue</code>），<code>pnpm add</code> 之后直接用；样式要
+          <code>import '@motion-effects/vue/style.css'</code> 引一次，产物里的 CSS 不会随 JS 自动注入。
+          需要改组件内部实现、或项目不能加依赖时，再把
           <code v-if="vueSource"
             ><a :href="vueSource" target="_blank" rel="noopener">{{ schema?.component }}.vue</a></code
           >
-          <template v-if="schema?.deps.length"> 和它依赖的 composable、CSS 一起复制进项目，再安装缺的依赖。</template>
+          <template v-if="schema?.deps.length"> 和它依赖的 composable、CSS 一起复制进项目。</template>
           <template v-else> 和它用到的 composable、CSS 一起复制进项目即可，没有额外依赖。</template>
         </p>
         <div class="studio__code fx-code">
-          <span v-for="[head, rest] in installLines" :key="head + rest" class="studio__line"
+          <span v-for="([head, rest], i) in installLines" :key="i" class="studio__line"
             ><span class="tok-kw">{{ head }}</span
             ><span>{{ rest }}</span></span
           >

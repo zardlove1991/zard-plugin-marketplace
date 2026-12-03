@@ -54,12 +54,13 @@ npm install @motion-effects/vue motion-v @vueuse/core @hugeicons/vue @hugeicons/
 npm install three gsap @fontsource-variable/manrope
 ```
 
-`three` / `gsap` / 字体是可选 peer 依赖，不随包安装；`motion-v` 与图标是常规依赖。组件不再直接 import 字体 CSS，SSR 下不会因 `.css` 导入报错。样式可按需引入：
+`three` / `gsap` / 字体是可选 peer 依赖，不随包安装；`motion-v` 与图标是常规依赖。组件不再直接 import 字体 CSS，SSR 下不会因 `.css` 导入报错。样式不随 JS 自动注入，需要引入一次：
 
 ```ts
-import '@motion-effects/vue/style.css'                       // 全量样式
-// 或只引单个组件：import '@motion-effects/vue/components/AnimatedIcon.css'
+import '@motion-effects/vue/style.css'   // 全量样式，约 138 KB
 ```
+
+（`dist/` 下另有 35 个逐组件 CSS，但还没在 `exports` 里开放子路径，暂时请用全量 `style.css`；按需加载待后续版本。）
 
 支持按组件子路径引入，便于 tree-shaking：
 

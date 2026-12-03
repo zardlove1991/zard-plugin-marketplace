@@ -1,6 +1,6 @@
 ---
 name: motion-effects
-description: Use when 在 Vue 3（或 React）项目中需要接入高级交互动效/视觉组件——玻璃拟态、3D 卡片、滑动操作、滚动视频、WebGL 光标、胶囊导航、分步引导、终端回放、手写签名、辉光数据卡片等——或需要从内置 35 个特效中选型、移植、降级、验收时
+description: Use when 在 Vue 3（或 React）项目中需要接入高级交互动效/视觉组件——玻璃拟态、3D 卡片、滑动操作、滚动视频、WebGL 光标、胶囊导航、分步引导、终端回放、手写签名、辉光数据卡片等——包括直接安装已发布的 `@motion-effects/vue` npm 包，或从内置 35 个特效中选型、移植、降级、验收时
 ---
 
 # Motion Effects · 特效接入
@@ -9,7 +9,13 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 
 本技能自带 **35 个高保真特效**的 React 源码 + 可独立运行的 HTML 演示。接入时**从既有源码/演示出发做保真移植**，禁止从零重画视觉效果，禁止改弹簧刚度、shader、折叠角度等观感常量。
 
-**Vue 3 优先**：目标项目是 Vue 3 / Nuxt 时，按 `references/vue-porting.md` 映射；目标项目是 React 时可直接复制源码；纯静态原型才用演示 HTML。
+**Vue 3 优先，且先装包**：35 个特效已发布为 `@motion-effects/vue`（npm，ESM + 类型声明，需 Vue ≥ 3.5）。目标项目是 Vue 3 / Nuxt 时**默认 `pnpm add @motion-effects/vue` 直接用**，只有在下面三种情况才把源码复制进项目：
+
+1. 项目加不了依赖（内网、无包管理、必须 vendor）；
+2. 要改组件内部实现；
+3. 要改观感常量（弹簧刚度、shader、折叠角度）而必须动组件内部。
+
+目标项目是 React 时按 `references/vue-porting.md` 反向对照后直接复制 React 源码；纯静态原型才用演示 HTML。
 
 ## 资产地图（相对本 SKILL.md）
 
@@ -19,7 +25,8 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 | `references/vue-porting.md` | React → Vue 3 完整映射、SFC 骨架、WebGL/three 生命周期、常见坑 |
 | `references/production-checklist.md` | 性能、无障碍、SSR、降级、隐私、交付验收清单 |
 | `assets/react/components/ui/` | React 源码（JSX/TSX；部分带同名 CSS，少数用 Tailwind/内联样式）——移植的**唯一真源** |
-| `../../packages/vue/` | 已移植的 Vue 3 组件：`HoldButton` / `SwipeRow` / `SpecularButton` / `TerminalReplay` / `ScrollLockedVideoHero` / `PeakChart` / `GlassyDashboard` / `SplashCursor` / `Shredder` / `SpotlightCard` / `LiquidNavbar` / `GlassSurface` / `AnimatedList` / `FlipCard` / `GhostCursor` / `GridMotion` / `RubberSegment` / `TiltedCard` / `Signature` / `PaperCrumple` / `ReflectiveCard` / `PillNav` / `MagicBento` / `GlassFolder` / `GlassIconReveal` / `AIPromptBox` / `Stepper` / `ClickSpark` / `GooeyNav` / `Dock` / `Lanyard` / `CircularGallery` / `Stack` / `GhostFibers` / `AnimatedIcon`（含 Vitest） |
+| npm 包 `@motion-effects/vue` | **Vue 3 默认接入方式**：35 个已移植组件（含 Vitest）、`/icons`、`/lottie`、`/components/*` 子路径与 `style.css`；安装、可选 peer、子路径用法见 `../../packages/vue/README.md` |
+| `../../packages/vue/src/` | 同一批组件的源码（`src/components/*.vue` + `composables/` + 同名 `.css`）：**仅在复制/改造时**读它 |
 | `assets/react/lib/utils.ts` | `cn()` 工具（仅 logo reveal 需要） |
 | `assets/demos/*.html` | 35 个独立演示（vanilla），用于对照与原型 |
 | `assets/gallery.html` | 可运行的特效 gallery（筛选/搜索/iframe 预览/API 速查） |
@@ -27,9 +34,14 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 ## 工作流
 
 1. **选型**：先读 `references/catalog.md` 的「场景速查」与总表，按场景、依赖、Vue 难度选 **1–2 个**特效；不要为了丰富而堆特效。
-2. **定轨道**：Vue 3 且是已实装的三十五个（`HoldButton` / `SwipeRow` / `SpecularButton` / `TerminalReplay` / `ScrollLockedVideoHero` / `PeakChart` / `GlassyDashboard` / `SplashCursor` / `Shredder` / `SpotlightCard` / `LiquidNavbar` / `GlassSurface` / `AnimatedList` / `FlipCard` / `GhostCursor` / `GridMotion` / `RubberSegment` / `TiltedCard` / `Signature` / `PaperCrumple` / `ReflectiveCard` / `PillNav` / `MagicBento` / `GlassFolder` / `GlassIconReveal` / `AIPromptBox` / `Stepper` / `ClickSpark` / `GooeyNav` / `Dock` / `Lanyard` / `CircularGallery` / `Stack` / `GhostFibers` / `AnimatedIcon`）→ 复制 `../../packages/vue/src/`（依赖清单见 `references/vue-porting.md` §1；props / 事件 / 插槽与 CSS 引入方式见 `../../packages/vue/README.md`）；其它 Vue 3 特效 → 读 `references/vue-porting.md` 移植；React → 直接拷 `assets/react/components/ui/` 对应文件；静态页 → 只引 `assets/demos/<id>.html`。
-3. **读全材料**：读该特效的 `.jsx/.tsx`、同名 `.css`（若有）与对应 demo，理解 DOM 结构、常量、事件与降级路径。**不要只读 catalog 就动手。**
-4. **复制而非跨仓引用**：把源码复制进目标项目的 `components/ui/` 或项目约定目录，再改造；不要从本 skill 目录 `import`。
+2. **定轨道（按目标项目选一条，不要混着来）**：
+   - **Vue 3 / Nuxt（默认）**：`pnpm add @motion-effects/vue` → `import '@motion-effects/vue/style.css'` 引一次样式 → 从根入口具名引入，或按组件子路径 `@motion-effects/vue/components/<Name>` 按需引入。组件用到的 `three` / `gsap` / 字体是可选 peer，用到再装（见 `../../packages/vue/README.md`）；35 个可用组件见 `references/catalog.md`。
+   - **Vue 3，但要改组件内部或项目加不了依赖**：复制 `../../packages/vue/src/` 下该组件、它引用的 composable 与同名 `.css`，依赖清单见 `references/vue-porting.md` §1。
+   - **catalog 里尚未移植的特效**：按 `references/vue-porting.md` 从 React 源码移植。
+   - **React 项目**：直接拷 `assets/react/components/ui/` 对应文件。
+   - **静态页 / 原型**：只引 `assets/demos/<id>.html`。
+3. **读全材料**：直接装包时，读该组件的 props / 事件清单（`../../packages/vue/README.md` + `../../docs/.vitepress/data/props/<id>.mjs`）；走复制 / 移植路径时，还要读该特效的 `.jsx/.tsx`、同名 `.css`（若有）与对应 demo，理解 DOM 结构、常量、事件与降级路径。**不要只读 catalog 就动手。**
+4. **依赖来源**：优先从 npm 包 `import`；走复制路径时才把源码放进目标项目的 `components/ui/` 或约定目录再改造。任何情况下都不要用相对路径从本 skill 目录 `import`。
 5. **移植/改造**：保留 CSS 与动画常量；Vue 里 CSS 用**全局引入**（见 vue-porting §7），逐帧状态不要走响应式；props/事件/插槽按 §2–§6 映射。
 6. **验收**：按 `references/production-checklist.md` 逐项过，并在浏览器实测；未执行的项必须在交付说明里标注。
 
@@ -57,6 +69,7 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 ## 硬规则
 
 - **不重画**：所有效果从 `assets/react/` 或 `assets/demos/` 出发；观感常量、shader、CSS 关键帧不改。
+- **先装包**：Vue 3 项目默认用 `@motion-effects/vue`；复制源码只在「加不了依赖 / 要改内部实现 / 要改观感常量」三种情况发生，并在交付说明里写明选了复制而不是装包。
 - **先读后写**：读 catalog → 读源码与 demo → 再改目标项目；禁止凭记忆写效果。
 - **Vue 3 规范**：`<script setup lang="ts">` + Composition API；props 用 `defineProps`/`withDefaults`，双向绑定用 `defineModel`，事件用 `defineEmits`，节点型 props 换插槽。
 - **SSR 安全**：`window`/`document`/WebGL/three/摄像头只在 `onMounted` 或 `<ClientOnly>` 内。
@@ -71,6 +84,7 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 | 症状 | 原因 | 先看 |
 |---|---|---|
 | 组件样式全丢 | Vue `<style scoped>` 加不到运行时节点 | vue-porting §7 |
+| 装了包但样式没生效 | 没 `import '@motion-effects/vue/style.css'`：产物里的 CSS 不会随 JS 自动注入 | 包 README「安装与使用」 |
 | 找不到 `Xxx.css` | `SwipeRow` / `GridMotion` 的 React 源码没有独立 CSS（Tailwind 写死在 JSX） | vue-porting §1/§7，复用 demo CSS；`SwipeRow` 的 Vue 实装自带 `SwipeRow.css` |
 | 动画卡顿 / CPU 飙高 | 每帧写 `ref` 触发响应式 | vue-porting §4.1 |
 | 切页后仍在跑 | 没清 rAF / 监听 / WebGL | vue-porting §8–§9 |

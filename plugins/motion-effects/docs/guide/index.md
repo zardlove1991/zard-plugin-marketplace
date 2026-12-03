@@ -1,13 +1,13 @@
 # 接入指南
 
-这个站点是 `motion-effects` 技能的**可视化预览与接入文档**。34 个特效都有：
+这个站点是 `motion-effects` 技能的**可视化预览与接入文档**。35 个特效都有：
 
 - 可运行的独立演示（iframe，原生 HTML/CSS/JS，无构建依赖）
 - React 源码（JSX/TSX，部分带 CSS）
 - Vue 3 移植难度、依赖与关键 API
 - 移植/降级注意事项
 
-已有 34 个 Vue 3 实装，详情页里直接渲染真实组件，其中 30 个还能在「自定义」面板里调参数；完整清单见 [Vue 组件（0.1）](/guide/vue-components)。
+35 个都已移植成 Vue 3 组件并发布到 npm：自己项目里要用，直接 `pnpm add @motion-effects/vue`（加一次 `import '@motion-effects/vue/style.css'`）就行，细节见 [Vue 组件（0.1）](/guide/vue-components#安装)。详情页里直接渲染真实组件，其中 31 个还能在「自定义」面板里调参数；完整清单见 [Vue 组件（0.1）](/guide/vue-components)。
 
 ## 选型
 

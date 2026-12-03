@@ -42,6 +42,25 @@
 
 `ScrollLockedVideoHero` 会锁定所在页面的滚动，`GlassyDashboard` 是整屏工作区，`SplashCursor` 会铺满整个视口跟随光标，`Shredder` 需要一个固定宽度的父容器，四者的预览都放在 iframe 里；iframe 里跑的仍是同一个真实组件。
 
+## 安装
+
+组件已发布到 npm，产物是编译好的 ESM + 类型声明，不需要你的项目再编译 `.vue` 源码。要求 Vue ≥ 3.5（用到 `useTemplateRef` / `useId`）。
+
+```bash
+pnpm add @motion-effects/vue
+
+# 可选 peer：用到 Lanyard / PaperCrumple 再装 three；用到 GlassyDashboard 再装 gsap 与字体
+pnpm add three gsap @fontsource-variable/manrope
+```
+
+`motion-v`、`@vueuse/core`、图标库随包安装；`three` / `gsap` / `@fontsource-variable/manrope` 不随包安装，只装你要用的组件需要的那几个，其余组件不受影响。
+
+样式要引入一次 —— 产物里的 CSS 不会跟着 JS 自动注入：
+
+```ts
+import '@motion-effects/vue/style.css'   // 全量样式，约 138 KB
+```
+
 ## 导入
 
 ```ts
@@ -49,7 +68,12 @@ import { AIPromptBox, AnimatedList, CircularGallery, ClickSpark, Dock, GhostFibe
 import type { SwipeAction } from '@motion-effects/vue'
 ```
 
-CSS 随 SFC 自动引入，不需要单独 import。
+也可以按组件子路径引入，便于 tree-shaking（样式仍由上面的 `style.css` 提供）：
+
+```ts
+import { HoldButton } from '@motion-effects/vue/components/HoldButton'
+import { AnimatedIcon } from '@motion-effects/vue/icons'
+```
 
 ## 示例
 

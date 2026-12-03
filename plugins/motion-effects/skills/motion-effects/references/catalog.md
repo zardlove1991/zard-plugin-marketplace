@@ -1,6 +1,7 @@
 # 特效目录（35 个）
 
 > 路径均相对 `skills/motion-effects/`。
+> **全部 35 个都已移植成 Vue 3 组件并发布为 `@motion-effects/vue`**：Vue 3 / Nuxt 项目直接 `pnpm add @motion-effects/vue` 引入即可，不要复制源码（例外条件见 `SKILL.md` 核心原则）。下表里的 Vue 难度只在**改组件内部 / 移植新特效**时才需要关心。
 > **Vue 难度**：`易` ≈ 1–2 小时直译；`中` ≈ 半天，需处理 ref / 生命周期 / motion-v；`难` ≈ 1–2 天，含 WebGL / three.js / canvas 大组件。
 > **源文件**默认指 `assets/react/components/ui/`，演示指 `assets/demos/`。
 
