@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useSlots, useTemplateRef } from 'vue'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { CheckmarkBadge01Icon, FingerPrintIcon } from '@hugeicons/core-free-icons'
+import { CheckmarkBadge01Icon, FingerPrintIcon, HugeiconsIcon
+} from '../icons/hugeicons'
 import { useReflectiveCard } from '../composables/useReflectiveCard'
 import { clamp, toPx } from '../composables/reflectiveCardEngine'
 

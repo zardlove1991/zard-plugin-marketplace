@@ -48,10 +48,10 @@ export default {
     p('fade', 'number', 0.5, '四边羽化强度；0 关闭', 'slider', { min: 0, max: 1, step: 0.05 }),
     p('grayscale', 'boolean', false, '非聚光区域去色', 'switch'),
     p('theme', '"dark" | "light"', 'dark', '预设配色', 'select', { options: [{ value: 'dark', label: '深色' }, { value: 'light', label: '浅色' }] }),
-    p('items', 'GridMotionItem[]', '[]', '字符串 / { src, alt }；节点用 #tile 插槽'),
+    p('items', 'GridMotionItem[]', '[]', '字符串 / { src, alt }；节点用 #tile 插槽', { example: true }),
     p('tileColor', 'string', undefined, '格子底色', 'color'),
     p('textColor', 'string', undefined, '文字颜色', 'color'),
     p('className', 'string', '', '根元素的额外 class'),
-    p('style', 'object', '{}', '根元素的内联样式')
+    p('style', 'object', '{}', '根元素的内联样式', { example: true })
   ]
 }

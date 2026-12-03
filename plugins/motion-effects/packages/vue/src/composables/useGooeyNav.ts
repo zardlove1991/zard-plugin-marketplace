@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 /**
  * GooeyNav 的引擎：胶囊的弹簧形变、液滴的分裂 / 飞行 / 吸收，以及渲染。
  *
@@ -99,7 +100,7 @@ export function useGooeyNav(options: UseGooeyNavOptions) {
     const fallback = options.fallback.value
     if (!stage || !canvas || !list || !overlay || !fallback) return
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false })
     const pipeline = gl ? build(gl) : null
     fallback.style.display = pipeline ? 'none' : 'block'

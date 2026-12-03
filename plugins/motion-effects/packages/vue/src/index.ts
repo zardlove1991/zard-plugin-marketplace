@@ -189,3 +189,11 @@ export type {
   AnimatedIconInteraction,
   LottieAnimationData
 } from './lottie/player'
+
+/** 共享动效原语：新组件默认用它们处理降级与帧循环 */
+export {
+  prefersReducedMotion,
+  usePrefersReducedMotion
+} from './composables/usePrefersReducedMotion'
+export { useRafLoop } from './composables/useRafLoop'
+export type { RafLoopOptions } from './composables/useRafLoop'

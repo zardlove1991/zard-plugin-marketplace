@@ -45,7 +45,7 @@ export default {
     p('intro', 'boolean', true, '入场动画', 'switch'),
     p('disableAnimations', 'boolean', false, '关闭全部动效', 'switch'),
     p('glowColor', 'string', undefined, '聚光 / 边框光颜色', 'color'),
-    p('items', 'MagicBentoItem[]', 'DEFAULT_ITEMS', '磁贴数据，支持 colSpan / rowSpan / visual / image'),
+    p('items', 'MagicBentoItem[]', 'DEFAULT_ITEMS', '磁贴数据，支持 colSpan / rowSpan / visual / image', { example: true }),
     p('className', 'string', '', '根元素的额外 class')
   ],
   events: [

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 // three.js 布料模拟引擎：结构性改写成 Vue 生命周期，数值算法逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
@@ -326,7 +327,7 @@ export function usePaperCrumple(options: UsePaperCrumpleOptions) {
       state = 'flat';
     const textures = new Set();
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let reduceMotion = media.matches;
+    let reduceMotion = prefersReducedMotion();
     let previousAmount = -1,
       previousMemory = -1;
     const baseRotation = THREE.MathUtils.degToRad(finite(v.rotation, 0));

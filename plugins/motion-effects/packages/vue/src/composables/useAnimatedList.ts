@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import type { AnimatedListAnimation, AnimatedListItem, AnimatedListSettings } from '../types'
 
@@ -61,7 +62,7 @@ export function useAnimatedList({
     const halo = ring.value
     if (!host || !view || !rail || !bar || !halo) return
 
-    reduced.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    reduced.value = prefersReducedMotion()
     const springEase =
       typeof CSS !== 'undefined' && CSS.supports?.('transition-timing-function', 'linear(0, 1)')
         ? SPRING

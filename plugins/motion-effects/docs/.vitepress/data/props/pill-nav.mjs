@@ -52,7 +52,7 @@ export default {
     p('intro', 'boolean', true, '入场动画', 'switch'),
     p('logo', 'string', undefined, 'logo 图片地址；也可用 #logo 插槽'),
     p('logoAlt', 'string', 'Logo', 'logo 替代文本'),
-    p('items', 'PillNavItem[]', 'DEFAULT_ITEMS', '{ label, href?, icon?, ariaLabel? }'),
+    p('items', 'PillNavItem[]', 'DEFAULT_ITEMS', '{ label, href?, icon?, ariaLabel? }', { example: true }),
     p('activeHref', 'string', undefined, '当前项 href（v-model:activeHref）'),
     p('defaultActiveIndex', 'number', 0, '非受控时的初始项'),
     p('highlightColor', 'string', undefined, '高亮色', 'color'),

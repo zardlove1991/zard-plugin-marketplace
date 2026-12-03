@@ -44,8 +44,8 @@ export default {
   },
   props: [
     p('glowColor', 'string', '#8b5cf6', '纤维的主色', 'color'),
-    p('lineColor', 'string', '#f2e6ff', '折痕与亮点的颜色；留空则用主色的浅色调', 'color'),
-    p('secondaryColor', 'string', '#6d28d9', '渐变混合的第二个颜色；留空则用主色的深色调', 'color'),
+    p('lineColor', 'string', '#f2e6ff', '折痕与亮点的颜色；留空则用主色的浅色调', 'color', { example: true }),
+    p('secondaryColor', 'string', '#6d28d9', '渐变混合的第二个颜色；留空则用主色的深色调', 'color', { example: true }),
     p('gradient', '"depth" | "along" | "across"', 'depth', '两种颜色的混合方式：按深度 / 沿长度 / 跨宽度', 'select', {
       options: [
         { value: 'depth', label: '按深度' },

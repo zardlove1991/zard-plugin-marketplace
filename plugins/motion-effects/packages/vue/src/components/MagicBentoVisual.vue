@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { HugeiconsIcon } from '@hugeicons/vue'
 import {
   FigmaIcon, FingerPrintIcon, GitBranchIcon, GithubIcon, Key01Icon,
-  NotionIcon, SlackIcon, SparklesIcon, Tick02Icon
-} from '@hugeicons/core-free-icons'
+  NotionIcon, SlackIcon, SparklesIcon, Tick02Icon, HugeiconsIcon
+} from '../icons/hugeicons'
 import { CHART, clamp, curve, sampleAt, vars } from '../composables/magicBentoHelpers'
 
 type Kind = 'analytics' | 'dashboard' | 'collaboration' | 'automation' | 'integration' | 'security'

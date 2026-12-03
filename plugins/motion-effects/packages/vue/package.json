@@ -1,44 +1,99 @@
 {
   "name": "@motion-effects/vue",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "Vue 3 ports of motion-effects components",
+  "description": "Vue 3 特效组件库：35 个高保真交互动效组件 + 300 个微动画图标，零构建依赖也能按需引入",
+  "license": "MIT",
+  "keywords": [
+    "vue",
+    "vue3",
+    "animation",
+    "effects",
+    "motion",
+    "lottie",
+    "micro-interaction",
+    "animated-icons"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zardlove1991/zard-plugin-marketplace.git",
+    "directory": "plugins/motion-effects/packages/vue"
+  },
+  "homepage": "https://zardlove1991.github.io/zard-plugin-marketplace/effects/animated-icon",
+  "bugs": {
+    "url": "https://github.com/zardlove1991/zard-plugin-marketplace/issues"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./icons": {
+      "types": "./dist/types/icons/index.d.ts",
+      "import": "./dist/icons.js"
+    },
+    "./lottie": {
+      "types": "./dist/types/lottie/index.d.ts",
+      "import": "./dist/lottie.js"
+    },
+    "./components/*": {
+      "types": "./dist/types/components/*.vue.d.ts",
+      "import": "./dist/components/*.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
   },
   "files": [
-    "src"
+    "dist",
+    "README.md"
   ],
   "scripts": {
+    "build": "node scripts/build.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "vue-tsc --noEmit",
-    "lint:identifiers": "node scripts/check-free-identifiers.mjs"
+    "lint:identifiers": "node scripts/check-free-identifiers.mjs",
+    "lint:icons": "node scripts/sync-icon-exports.mjs --check"
   },
   "peerDependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
     "@vueuse/core": ">=10.0.0",
+    "gsap": ">=3.0.0",
+    "three": ">=0.160.0",
     "vue": "^3.5.0"
   },
+  "peerDependenciesMeta": {
+    "@fontsource-variable/manrope": {
+      "optional": true
+    },
+    "gsap": {
+      "optional": true
+    },
+    "three": {
+      "optional": true
+    }
+  },
   "dependencies": {
-    "@fontsource-variable/manrope": "^5.3.0",
     "@hugeicons/core-free-icons": "^4.4.0",
     "@hugeicons/vue": "^1.0.8",
     "@lucide/vue": "^1.79.0",
-    "gsap": "^3.15.1",
-    "motion-v": "^2.13.0",
-    "three": "^0.180.0"
+    "motion-v": "^2.13.0"
   },
   "devDependencies": {
+    "@types/three": "^0.180.0",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vue/test-utils": "^2.6.0",
     "@vueuse/core": "^12.8.2",
+    "gsap": "^3.15.1",
     "jsdom": "^31.0.1",
+    "three": "^0.180.0",
     "typescript": "^5.9.0",
     "vite": "^5.4.14",
     "vitest": "^3.2.7",
     "vue": "^3.5.46",
-    "vue-tsc": "^3.3.14",
-    "@types/three": "^0.180.0"
+    "vue-tsc": "^3.3.14"
   }
 }

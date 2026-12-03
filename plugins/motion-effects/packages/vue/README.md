@@ -44,9 +44,36 @@
 
 > `TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard` 和 `LiquidNavbar` 按 Vue 习惯设计：没有 `className` prop，`class` / `style` 自动透传到根元素；受控状态只走 `v-model`，不另发 `xxx-change` 事件。前三个组件仍保留 React 式的 `className` 与 `open-change`；`SplashCursor` / `GlassSurface` / `AnimatedList` 保留了 React 原件的 `className` / `style` props；`Shredder` 保留 React 的 `className` prop，但用 `#item` 插槽替代 `renderItem`，事件改走 `shred` / `reorder`；`SpotlightCard` 保留 `className` 与默认插槽，其余 div 属性自动透传；`Stepper` 没有 `className` prop（`class` / `style` 自动透传），步序走 `v-model:step`，步骤内容用 `#step` 作用域插槽。
 
-## 使用
+## 安装与使用
 
-包内组件是源码形式（`.vue`），由使用方的 Vite 编译。需要 Vue ≥ 3.5（用到了 `useTemplateRef` / `useId`）。当前是 workspace 私有包，未发布 npm；外部项目可复制 `src/` 或等待发布。复制 `src/` 时需要安装：`motion-v` 及其 peer `@vueuse/core`、`@hugeicons/vue`、`@hugeicons/core-free-icons`、`three`、`@lucide/vue`；只用 `GlassyDashboard` 时另需 `gsap`、`@fontsource-variable/manrope`。
+发布产物是编译好的 ESM + 类型声明，不需要消费方编译 `.vue` 源码。需要 Vue ≥ 3.5（用到了 `useTemplateRef` / `useId`）。
+
+```bash
+npm install @motion-effects/vue motion-v @vueuse/core @hugeicons/vue @hugeicons/core-free-icons @lucide/vue
+# 用到 Lanyard / PaperCrumple 时再装 three；用到 GlassyDashboard 时再装 gsap 与字体
+npm install three gsap @fontsource-variable/manrope
+```
+
+`three` / `gsap` / 字体是可选 peer 依赖，不随包安装；`motion-v` 与图标是常规依赖。组件不再直接 import 字体 CSS，SSR 下不会因 `.css` 导入报错。样式可按需引入：
+
+```ts
+import '@motion-effects/vue/style.css'                       // 全量样式
+// 或只引单个组件：import '@motion-effects/vue/components/AnimatedIcon.css'
+```
+
+支持按组件子路径引入，便于 tree-shaking：
+
+```ts
+import { HoldButton } from '@motion-effects/vue/components/HoldButton'
+import { AnimatedIcon } from '@motion-effects/vue/icons'
+import {
+  prefersReducedMotion,
+  usePrefersReducedMotion,
+  useRafLoop
+} from '@motion-effects/vue'
+```
+
+`prefersReducedMotion()` 是一次性读取，`usePrefersReducedMotion()` 会随系统偏好变化并自动取消订阅，`useRafLoop()` 统一处理 delta 截断、门控与卸载清理。
 
 ```vue
 <script setup lang="ts">

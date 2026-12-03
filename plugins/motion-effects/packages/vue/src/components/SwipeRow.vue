@@ -6,8 +6,8 @@ import {
   type ComponentPublicInstance
 } from 'vue'
 import { motion } from 'motion-v'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { Delete02Icon } from '@hugeicons/core-free-icons'
+import { Delete02Icon, HugeiconsIcon
+} from '../icons/hugeicons'
 import { useSwipeRow } from '../composables/useSwipeRow'
 import type { SwipeAction, SwipeDirection } from '../types'
 

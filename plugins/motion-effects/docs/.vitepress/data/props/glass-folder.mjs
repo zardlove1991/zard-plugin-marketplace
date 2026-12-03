@@ -55,8 +55,8 @@ export default {
     p('width', 'number', 340, '文件夹宽度，高度按比例缩放', 'number', { min: 220, max: 520, step: 20, unit: 'px' }),
     p('appear', 'boolean', true, '首次滚入视口时组装入场', 'switch'),
     p('appearDelay', 'number', 0, '入场延迟', 'number', { min: 0, max: 2000, step: 100, unit: 'ms' }),
-    p('files', 'GlassFolderFile[]', 'SAMPLE_FILES', '文件内容'),
-    p('menu', 'GlassFolderMenuItem[]', '[]', 'more 菜单项'),
+    p('files', 'GlassFolderFile[]', 'SAMPLE_FILES', '文件内容', { example: true }),
+    p('menu', 'GlassFolderMenuItem[]', '[]', 'more 菜单项', { example: true }),
     p('open', 'boolean', undefined, '受控开合（v-model:open）'),
     p('defaultOpen', 'boolean', false, '非受控初始状态'),
     p('className', 'string', '', '根元素的额外 class')

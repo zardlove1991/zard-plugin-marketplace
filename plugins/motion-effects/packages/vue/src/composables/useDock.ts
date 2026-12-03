@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 /**
  * Dock 的引擎：指针靠近时图标按弹簧放大、点击时弹跳、菜单的打开 / 关闭与长按判定。
  *
@@ -495,7 +496,7 @@ export function useDock({ root, itemEls, getSettings }: UseDockOptions) {
     if (!host) return
     reduceMotion =
       typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      prefersReducedMotion()
     lastBase = settings().base
     // autoHide 打开时先收起来（对应上游挂载时的 data-hidden）
     hiding = settings().autoHide

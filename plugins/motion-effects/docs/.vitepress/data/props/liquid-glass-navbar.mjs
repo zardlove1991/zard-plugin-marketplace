@@ -29,12 +29,10 @@ export default {
     }),
     p('sound', 'boolean', false, '点击时一声合成的"叮"，不加载音频文件；浏览器要等用户手势之后才出声', 'switch'),
     p('defaultActive', 'number', 0, '非受控时的初始项；只在挂载时生效'),
-    p(
-      'items',
+    p('items',
       'LiquidNavItem[]',
       'LIQUID_NAVBAR_ITEMS',
-      '导航项 { label, href?, icon?, fx? }：带 href 渲染成链接；icon 传 Vue 组件（放进响应式数据要 markRaw）；fx 是点击时图标的小动画，不传时有图标用 pop、没图标不播'
-    )
+      '导航项 { label, href?, icon?, fx? }：带 href 渲染成链接；icon 传 Vue 组件（放进响应式数据要 markRaw）；fx 是点击时图标的小动画，不传时有图标用 pop、没图标不播', { example: true })
   ],
   events: [
     {

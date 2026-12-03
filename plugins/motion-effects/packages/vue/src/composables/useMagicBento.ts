@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 // MagicBento 网格 / 聚光 / 粒子 / 倾斜引擎，逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { FLOW, MAGNET, MIN_CELL, MIN_PAIR, REPLAY, STAGGER, TILT, clamp, finite, nameOf } from './magicBentoHelpers'
@@ -52,7 +53,7 @@ export function useMagicBento(options: UseMagicBentoOptions) {
     const root = rootRef.value;
     if (!root) return;
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = prefersReducedMotion();
     const motion = !opts().disableAnimations && !reduced;
     const playIntro = motion && opts().intro;
     if (motion) root.dataset.motion = '';

@@ -1,5 +1,4 @@
 import { h, type Component } from 'vue'
-import { HugeiconsIcon } from '@hugeicons/vue'
 import {
   CodeIcon,
   FigmaIcon,
@@ -12,8 +11,9 @@ import {
   Pdf01Icon,
   Presentation01Icon,
   Table01Icon,
-  Video01Icon
-} from '@hugeicons/core-free-icons'
+  Video01Icon,
+  HugeiconsIcon
+} from '../icons/hugeicons'
 import type { AnimatedListItem } from '../types'
 
 const glyph = (icon: unknown): Component => () => h(HugeiconsIcon, { icon, size: 18, strokeWidth: 1.8 })

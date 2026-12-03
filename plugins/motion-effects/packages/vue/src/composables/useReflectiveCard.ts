@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 // WebGL2 反射卡引擎：结构性改写成 Vue 生命周期，着色器与渲染器逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { createRenderer, FADE_SECONDS, INTRO_MS, OVERSCAN, parseColor, toPx, VIEW_DISTANCE } from './reflectiveCardEngine'
@@ -72,7 +73,7 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
     const camElement = camRef.value;
     if (!root || !body || !canvas || !videoElement || !camElement) return;
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = prefersReducedMotion();
     const renderer = createRenderer(canvas);
     const x = { p: 0, v: 0, target: 0 };
     const y = { p: 0, v: 0, target: 0 };
@@ -394,7 +395,7 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
     } else {
       video.src = src
       // play() 在部分环境（jsdom / 自动播放被拒）返回 undefined，需判空再接 catch
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) video.play()?.catch(() => {})
+      if (!prefersReducedMotion()) video.play()?.catch(() => {})
     }
     wakeRef.current?.()
   }
@@ -402,7 +403,7 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
   onMounted(() => {
     start()
     const host = rootRef.value
-    if (host && intro() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (host && intro() && !prefersReducedMotion()) {
       host.style.setProperty('--rc-presence', '0')
       host.style.setProperty('--rc-lift', '14px')
     }

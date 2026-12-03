@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
-import '@fontsource-variable/manrope'
+import { usePrefersReducedMotion } from '../composables/usePrefersReducedMotion'
 import {
   analytics,
   automationActivity,
@@ -67,7 +67,7 @@ const modal = ref<Modal>(null)
 const work = ref<WorkItem[]>(initialWork.map(item => ({ ...item })))
 const readNotices = ref(false)
 const laneFilter = ref<WorkStatus | 'All lanes'>('All lanes')
-const reduced = ref(false)
+const reduced = usePrefersReducedMotion()
 
 const root = ref<HTMLElement | null>(null)
 const content = ref<HTMLElement | null>(null)
@@ -264,13 +264,7 @@ function positionIndicators() {
 }
 
 /* ---------- lifecycle ---------- */
-let motionQuery: MediaQueryList | null = null
-const updateReduced = () => { reduced.value = motionQuery?.matches ?? false }
-
 onMounted(() => {
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-  updateReduced()
-  motionQuery.addEventListener('change', updateReduced)
   addEventListener('hashchange', restoreFromHash)
   addEventListener('popstate', restoreFromHash)
 
@@ -286,7 +280,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   removeEventListener('hashchange', restoreFromHash)
   removeEventListener('popstate', restoreFromHash)
-  motionQuery?.removeEventListener('change', updateReduced)
   resizeObserver?.disconnect()
   motion.dispose()
 })

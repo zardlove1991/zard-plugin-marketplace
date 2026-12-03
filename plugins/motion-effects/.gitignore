@@ -10,3 +10,6 @@ docs/public/gallery.html
 # 本地验证产物
 *.local
 .DS_Store
+
+# Vue 包构建产物（npm publish 时由 build 生成，不入库）
+packages/vue/dist/

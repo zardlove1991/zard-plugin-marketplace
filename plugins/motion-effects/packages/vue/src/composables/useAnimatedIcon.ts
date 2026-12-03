@@ -5,13 +5,13 @@ import {
   injectStyles,
   isHover,
   loadAnimation,
-  QUERY,
   replay,
   toggle,
   type AnimatedIconInteraction,
   type LottiePlayer
 } from '../lottie/player'
 import { loadAnimatedIcon, type AnimatedIconMeta } from '../icons/registry'
+import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 
 export interface UseAnimatedIconOptions {
   /** 承载动画的容器元素 */
@@ -48,9 +48,10 @@ export function useAnimatedIcon(options: UseAnimatedIconOptions) {
 
   const ready = ref(false)
   const failed = ref(false)
+  // 系统「减少动态效果」：交给共享原语判断，不依赖 motion-v
+  const reducedMotion = usePrefersReducedMotion()
   /** 当前图标的元信息（默认交互方式从这里取） */
   const meta = ref<AnimatedIconMeta | null>(null)
-  const reducedMotion = ref(false)
 
   let player: LottiePlayer | null = null
   let observer: IntersectionObserver | null = null
@@ -59,18 +60,6 @@ export function useAnimatedIcon(options: UseAnimatedIconOptions) {
   let lastPointer = ''
   /** 组件自管的激活态（active 未受控时用） */
   const internalActive = ref(false)
-
-  /* ---------- 减少动态效果 ---------- */
-
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    const media = window.matchMedia(QUERY)
-    reducedMotion.value = media.matches
-    const onChange = (event: MediaQueryListEvent) => {
-      reducedMotion.value = event.matches
-    }
-    media.addEventListener('change', onChange)
-    onBeforeUnmount(() => media.removeEventListener('change', onChange))
-  }
 
   /* ---------- 播放器生命周期 ---------- */
 

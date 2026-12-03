@@ -27,7 +27,7 @@ export default {
   },
   props: [
     p('look', '"light" | "dark"', 'light', '浅色玻璃 / 深色带托板的玻璃', 'select', { options: [{ value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }] }),
-    p('logo', 'string', 'MARK_21ST', 'SVG 标记或图片 URL；GlassReveal21st 内置 21st 标记'),
+    p('logo', 'string', 'MARK_21ST', 'SVG 标记或图片 URL；GlassReveal21st 内置 21st 标记', { example: true }),
     p('background', 'string', undefined, '背景色（画布会按它上色）', 'color'),
     p('logoColor', 'string', undefined, 'Logo 颜色', 'color'),
     p('plateColor', 'string', undefined, '托板颜色', 'color'),

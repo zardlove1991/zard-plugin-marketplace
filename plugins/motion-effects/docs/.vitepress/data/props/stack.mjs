@@ -23,7 +23,7 @@ export default {
     pauseOnHover: '悬停暂停'
   },
   props: [
-    p('cards', 'StackCard[]', '9 张风景照', '卡片列表，从上到下；每项含 image / alt / title，或用 #card 插槽自定义内容'),
+    p('cards', 'StackCard[]', '9 张风景照', '卡片列表，从上到下；每项含 image / alt / title，或用 #card 插槽自定义内容', { example: true }),
     p('layout', '"fan" | "cascade" | "deck" | "pile"', 'fan', '后面卡片的排布：扇形 / 层叠 / 上叠 / 散落', 'select', {
       options: [
         { value: 'fan', label: '扇形' },

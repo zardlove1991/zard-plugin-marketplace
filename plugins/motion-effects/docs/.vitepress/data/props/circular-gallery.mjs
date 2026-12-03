@@ -25,7 +25,7 @@ export default {
     intro: '入场动画'
   },
   props: [
-    p('items', 'CircularGalleryItem[]', '12 张样例图', '图片列表；image 必填，text 是标题，description 展开时显示，alt 是无障碍名称'),
+    p('items', 'CircularGalleryItem[]', '12 张样例图', '图片列表；image 必填，text 是标题，description 展开时显示，alt 是无障碍名称', { example: true }),
     p('bend', 'number', 3, '弧度：正值两端下沉，负值上翘，0 拉平', 'slider', { min: -6, max: 6, step: 0.5 }),
     p('itemSize', 'number', 1, '卡片高度占容器的比例 0.2–2', 'slider', { min: 0.2, max: 2, step: 0.05 }),
     p('itemAspect', 'number', 0.78, '卡片宽高比（宽 ÷ 高）', 'slider', { min: 0.2, max: 5, step: 0.05 }),

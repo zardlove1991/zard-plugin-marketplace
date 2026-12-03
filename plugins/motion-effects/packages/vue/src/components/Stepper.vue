@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { ArrowLeft01Icon, ArrowRight01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { ArrowLeft01Icon, ArrowRight01Icon, Tick02Icon, HugeiconsIcon
+} from '../icons/hugeicons'
 import { useStepper } from '../composables/useStepper'
+import { prefersReducedMotion } from '../composables/usePrefersReducedMotion'
 import type { StepperStep } from '../types'
 
 type Theme = 'dark' | 'light'
@@ -140,14 +141,6 @@ function readableOn(color: string) {
     return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
   })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#18181b' : '#ffffff'
-}
-
-function prefersReducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
 }
 
 const { current, completed, view, go, reachable, statusOf, finishTransition } = useStepper({

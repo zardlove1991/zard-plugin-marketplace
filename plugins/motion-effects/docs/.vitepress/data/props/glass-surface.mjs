@@ -71,6 +71,6 @@ export default {
     p('backdrop', 'HTMLElement | Ref', null, '背后的图片 / 视频 / canvas 或其模板 ref；WebGL2 路径需要它'),
     p('shape', 'string', null, '同源轮廓图（data URL 或图片地址），从 alpha 通道描出描边与发光'),
     p('className', 'string', '', '额外的根元素 class'),
-    p('style', 'object', '{}', '根元素的内联样式')
+    p('style', 'object', '{}', '根元素的内联样式', { example: true })
   ]
 }

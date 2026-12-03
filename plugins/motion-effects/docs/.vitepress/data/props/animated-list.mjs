@@ -54,10 +54,10 @@ export default {
     p('frame', 'boolean', true, '外层玻璃边框', 'switch'),
     p('initialSelectedIndex', 'number', -1, '非受控的初始选中项', 'number', { min: -1, max: 14, step: 1 }),
     p('accentColor', 'string', undefined, '选中环与焦点描边的颜色', 'color'),
-    p('items', 'AnimatedListItem[]', 'ANIMATED_LIST_ITEMS', '条目列表：字符串或 { id?, icon?, image?, title, description?, meta? }；icon 传 Vue 组件'),
+    p('items', 'AnimatedListItem[]', 'ANIMATED_LIST_ITEMS', '条目列表：字符串或 { id?, icon?, image?, title, description?, meta? }；icon 传 Vue 组件', { example: true }),
     p('itemClassName', 'string', '', '每个条目的额外 class'),
     p('className', 'string', '', '根元素的额外 class'),
-    p('style', 'object', '{}', '根元素的内联样式')
+    p('style', 'object', '{}', '根元素的内联样式', { example: true })
   ],
   events: [
     { name: 'select', args: '[item: AnimatedListItem, index: number]', desc: '点击条目或聚焦列表后按 Enter 触发' }

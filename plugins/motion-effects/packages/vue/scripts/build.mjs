@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+/**
+ * 构建可发布的 @motion-effects/vue：
+ *   1. vue-tsc 出类型声明（dist/types）
+ *   2. vite 以 lib 模式出 ESM 产物（dist/*.js），每个组件一个入口，共享依赖拆成 chunks
+ *   3. 按实际入口生成 package.json 的 exports 映射（保持与产物一致）
+ *
+ * 产物布局：
+ *   dist/index.js              全部组件与公共 API
+ *   dist/components/<Name>.js  单组件入口，供 @motion-effects/vue/components/<Name> 引用
+ *   dist/icons.js              图标层（Lottie 动效图标 + 静态图标）
+ *   dist/lottie.js             Lottie 播放器内核
+ *   dist/style.css             组件样式（sideEffects 指向这里）
+ *   dist/types/**              类型声明
+ *
+ * 用法：node scripts/build.mjs
+ */
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const srcDir = path.join(pkgRoot, 'src')
+const distDir = path.join(pkgRoot, 'dist')
+const pkgFile = path.join(pkgRoot, 'package.json')
+const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'))
+
+/* ---------- 1. 入口清单 ---------- */
+
+// 与 src/index.ts 导出的组件保持一致：每个组件一个子路径入口
+const componentFiles = fs
+  .readdirSync(path.join(srcDir, 'components'))
+  .filter(name => name.endsWith('.vue'))
+  .map(name => name.replace(/\.vue$/, ''))
+
+const entries = {
+  index: path.join(srcDir, 'index.ts'),
+  icons: path.join(srcDir, 'icons', 'index.ts'),
+  lottie: path.join(srcDir, 'lottie', 'index.ts'),
+  ...Object.fromEntries(
+    componentFiles.map(name => [`components/${name}`, path.join(srcDir, 'components', `${name}.vue`)])
+  )
+}
+
+/* ---------- 2. 类型声明 ---------- */
+
+fs.rmSync(distDir, { recursive: true, force: true })
+console.log('[build] 1/3 生成类型声明…')
+execFileSync(
+  path.join(pkgRoot, 'node_modules', '.bin', 'vue-tsc'),
+  ['-p', 'tsconfig.build.json'],
+  { cwd: pkgRoot, stdio: 'inherit' }
+)
+
+/* ---------- 3. 打包 ---------- */
+
+console.log('[build] 2/3 打包 ESM…')
+const { build } = await import('vite')
+const vue = (await import('@vitejs/plugin-vue')).default
+
+await build({
+  root: pkgRoot,
+  configFile: false,
+  logLevel: 'warn',
+  plugins: [vue()],
+  build: {
+    target: 'es2022',
+    outDir: 'dist',
+    emptyOutDir: false,
+    cssCodeSplit: true,
+    sourcemap: true,
+    minify: 'esbuild',
+    lib: {
+      entry: entries,
+      formats: ['es']
+    },
+    rollupOptions: {
+      external: [
+        'vue',
+        '@vueuse/core',
+        'motion-v',
+        'three',
+        'gsap',
+        '@lucide/vue',
+        '@hugeicons/vue',
+        '@hugeicons/core-free-icons',
+        '@fontsource-variable/manrope'
+      ],
+      output: {
+        entryFileNames: '[name].js',
+        chunkFileNames: 'chunks/[name]-[hash].js',
+        assetFileNames: assetInfo =>
+          assetInfo.name && assetInfo.name.endsWith('.css') ? '[name][extname]' : 'assets/[name][extname]'
+      }
+    }
+  }
+})
+
+/* ---------- 4. 聚合样式入口 ---------- */
+
+// Vite 按组件拆出 CSS，但 package.json 声明了统一的 ./style.css。
+// 这里把所有组件样式拼成一个入口，用户 `import '@motion-effects/vue/style.css'` 就能拿到全量样式。
+const componentCss = fs
+  .readdirSync(distDir)
+  .filter(name => name.endsWith('.css'))
+  .sort()
+fs.writeFileSync(
+  path.join(distDir, 'style.css'),
+  componentCss.map(name => fs.readFileSync(path.join(distDir, name), 'utf8')).join('\n')
+)
+if (!componentCss.length) {
+  console.error('[build] ✗ 没有生成任何组件 CSS')
+  process.exit(1)
+}
+
+/* ---------- 5. exports 映射 ---------- */
+
+console.log('[build] 3/3 更新 package.json 的 exports…')
+
+const exportsMap = {
+  '.': {
+    types: './dist/types/index.d.ts',
+    import: './dist/index.js'
+  },
+  './icons': {
+    types: './dist/types/icons/index.d.ts',
+    import: './dist/icons.js'
+  },
+  './lottie': {
+    types: './dist/types/lottie/index.d.ts',
+    import: './dist/lottie.js'
+  },
+  './components/*': {
+    types: './dist/types/components/*.vue.d.ts',
+    import: './dist/components/*.js'
+  },
+  './style.css': './dist/style.css',
+  './package.json': './package.json'
+}
+
+// 重新读一次：构建期间如果 package.json 被别的任务改过（如补脚本），不要用启动时的旧快照覆盖它
+const currentPkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'))
+const next = {
+  ...currentPkg,
+  exports: exportsMap,
+  sideEffects: ['**/*.css'],
+  files: ['dist', 'README.md']
+}
+fs.writeFileSync(pkgFile, `${JSON.stringify(next, null, 2)}\n`)
+
+/* ---------- 6. 自检 ---------- */
+
+const missing = []
+for (const file of [
+  'dist/index.js',
+  'dist/icons.js',
+  'dist/lottie.js',
+  'dist/style.css',
+  'dist/types/index.d.ts'
+]) {
+  if (!fs.existsSync(path.join(pkgRoot, file))) missing.push(file)
+}
+for (const name of componentFiles) {
+  if (!fs.existsSync(path.join(pkgRoot, `dist/components/${name}.js`))) {
+    missing.push(`dist/components/${name}.js`)
+  }
+  if (!fs.existsSync(path.join(pkgRoot, `dist/types/components/${name}.vue.d.ts`))) {
+    missing.push(`dist/types/components/${name}.vue.d.ts`)
+  }
+}
+if (missing.length) {
+  console.error('[build] ✗ 缺少产物：\n  ' + missing.join('\n  '))
+  process.exit(1)
+}
+
+const total = (dir) =>
+  fs.readdirSync(dir, { withFileTypes: true }).reduce((sum, item) => {
+    const full = path.join(dir, item.name)
+    return sum + (item.isDirectory() ? total(full) : fs.statSync(full).size)
+  }, 0)
+
+console.log(
+  `[build] ✓ ${componentFiles.length} 个组件入口 + icons + lottie，产物 ${(total(distDir) / 1024).toFixed(0)} kB`
+)

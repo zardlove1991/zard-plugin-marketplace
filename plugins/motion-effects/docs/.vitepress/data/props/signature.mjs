@@ -59,7 +59,7 @@ export default {
     p('placeholder', 'string', 'Sign here', '手写模式未落笔时的提示'),
     p('inkColor', 'string', undefined, '墨色', 'color'),
     p('surfaceColor', 'string', undefined, '相框底色', 'color'),
-    p('strokes', 'SignatureStrokes', 'DEFAULT_STROKES', '归一化笔迹点数组（播放模式）'),
+    p('strokes', 'SignatureStrokes', 'DEFAULT_STROKES', '归一化笔迹点数组（播放模式）', { example: true }),
     p('className', 'string', '', '根元素的额外 class')
   ],
   events: [

@@ -497,7 +497,7 @@ import { GlassReveal21st } from '@motion-effects/vue'
 - `SpecularButton` 无 WebGL2 时退回 CSS；上下文丢失时暂停渲染，浏览器恢复后自动重建。
 - `TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart` 和 `GlassyDashboard` 按 Vue 习惯设计：没有 `className` prop，`class` / `style` 自动透传到根元素；受控状态只走 `v-model`。
 - `PeakChart` 的周期用 `v-model:period`；无 canvas 2d 上下文时静态显示终态，不白屏。
-- `GlassyDashboard` 依赖 `gsap` / `@lucide/vue` / `@fontsource-variable/manrope`；`panelFrost` 夹在 0–36px，视图走 hash 路由，数据全是浏览器内样例，CSV 本地生成不上传。
+- `GlassyDashboard` 依赖 `gsap` / `@lucide/vue`，字体 `Manrope` 为可选 peer（文档站已在主题里引入，库组件本身不 import CSS）；`panelFrost` 夹在 0–36px，视图走 hash 路由，数据全是浏览器内样例，CSV 本地生成不上传。
 - `SplashCursor` 无 WebGL2 时显示降级提示；同页最多一个实例；props 变化时整体重启引擎（装饰性组件），浏览器上下文丢失后自动重建。
 - `Shredder` 用 `#item` 插槽替代 `renderItem`；行快照对跨域图片敏感（需要 CORS）；`shred` 后需自行从 `items` 移除该项，除非开启循环类 props；props 变化会整体重建引擎。
 - `SpotlightCard` 用默认插槽放卡片内容；`class` / `style` 与其它 div 属性自动透传到根元素；`theme` 只切换表面 / 边框 / 阴影与光色，文字颜色仍由内容自己决定。
@@ -730,7 +730,7 @@ three.js 挂绳证件卡：布料模拟的挂绳带动卡片摆动，可拖拽 /
 - `CircularGallery` 没有 `className` prop（`class` / `style` 自动透传），`onItemClick` / `onActiveChange` 换成 `item-click` / `active-change` 事件；常量 / 着色器 / 字体解析搬到 `circularGalleryCore.ts`，引擎在 `useCircularGallery.ts`；无 WebGL2 时根节点标 `data-status="error"`，不白屏。
 - `GhostFibers` 没有 `className` prop（`class` / `style` 自动透传），无事件；常量 / 着色器 / 矩阵工具搬到 `ghostFibersCore.ts`，引擎在 `useGhostFibers.ts`；无 WebGL2 时根节点标 `data-status="error"`，不白屏；`prefers-reduced-motion` 下不播入场、也不跟随鼠标。
 - `Stack` 的 `cards` 从 React 节点数组换成 `{ image, alt, title }` 数组 + `#card` 作用域插槽；`onChange` 换成 `change` 事件；常量 / 弹簧参数搬到 `stackCore.ts`，引擎在 `useStack.ts`，用 motion-v 的 `animate()` + `MotionValue` 驱动。
-- 当前是 workspace 私有包，未发布 npm；外部项目可复制 `packages/vue/src` 或等待发布。
+- 当前包已产物化：发布 `dist/` 下的 ESM + 类型声明，支持 `@motion-effects/vue/components/<Name>` 按组件引入与 `@motion-effects/vue/style.css` 统一样式；`three` / `gsap` 为 peer 依赖，用到对应组件时再装。安装与降级原语见包 README。
 
 ## 本地测试
 

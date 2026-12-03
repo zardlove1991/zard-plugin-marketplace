@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { BLUR, COMPOSITE, DOWN, SHADE, SIM, VERTEX } from './ghostCursorShaders'
 import type { GhostCursorSettings } from '../types'
@@ -168,7 +169,7 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
     const previousPosition = parent.style.position
     const reposition = getComputedStyle(parent).position === 'static'
     if (reposition) parent.style.position = 'relative'
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
 
     const gl = surface.getContext('webgl2', {
       alpha: true,

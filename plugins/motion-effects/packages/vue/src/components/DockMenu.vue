@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { prefersReducedMotion } from '../composables/usePrefersReducedMotion'
 /**
  * Dock 的右键 / 长按菜单：玻璃质感的圆角面板 + 小尾巴，带子菜单与键盘导航。
  *
@@ -114,7 +115,7 @@ onMounted(async () => {
   const box = props.edge ?? { left: 0, right: 0, top: 0 }
   reduce.value =
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    prefersReducedMotion()
   const width = listEl.offsetWidth
   const height = listEl.offsetHeight
   const vw = document.documentElement.clientWidth

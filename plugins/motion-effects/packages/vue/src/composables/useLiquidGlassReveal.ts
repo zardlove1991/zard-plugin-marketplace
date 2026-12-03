@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 // WebGL2 Logo 揭示引擎：结构性改写成 Vue 生命周期，时间曲线逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { BOX, LOOKS, OUTRO, clamp01, createRenderer, endOf, frameAt, loadLogo, logoUrl, type LogoData } from './liquidGlassRevealEngine'
@@ -29,7 +30,7 @@ export function startEngine(wrap, live) {
     return null
   }
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const reduceMotion = prefersReducedMotion()
   let logo = null
   let time = reduceMotion ? 1.4 : 0 // a still frame with the glass on
   let playing = !reduceMotion

@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 /**
@@ -544,7 +545,7 @@ export function usePeakChart(options: PeakChartEngineOptions) {
     const u = width / CARD_W
     const reduce =
       typeof matchMedia !== 'undefined' &&
-      matchMedia('(prefers-reduced-motion: reduce)').matches
+      prefersReducedMotion()
     const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1))
     // whole device pixels for the bleed and the size, so the canvas is never resampled
     const bxc = Math.ceil(BX * u)

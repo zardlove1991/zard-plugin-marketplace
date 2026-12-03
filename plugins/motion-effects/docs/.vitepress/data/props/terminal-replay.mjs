@@ -72,7 +72,7 @@ export default {
         ] }),
     p('copyable', 'boolean', true, '悬停命令行时显示复制按钮', 'switch'),
     p('interactive', 'boolean', true, '可聚焦；点击或回车 / 空格跳过当前步骤，播完后重播', 'switch'),
-    p('script', 'TerminalStep[]', 'PROJECT_SETUP_SCRIPT', '回放脚本：command / output / spinner / progress / pause / clear', null, { usage: false }),
+    p('script', 'TerminalStep[]', 'PROJECT_SETUP_SCRIPT', '回放脚本：command / output / spinner / progress / pause / clear', null, { example: true, usage: false }),
     p('windowColor', 'string', undefined, '屏幕底色；默认跟随主题'),
     p('textColor', 'string', undefined, '正文颜色；默认跟随主题'),
     p('fontFamily', 'string', undefined, '等宽字体栈')

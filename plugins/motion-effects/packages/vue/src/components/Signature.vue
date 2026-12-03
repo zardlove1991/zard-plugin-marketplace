@@ -54,6 +54,8 @@ const props = withDefaults(defineProps<Props>(), {
   style: () => ({})
 })
 
+const canvasLabel = computed(() => (props.name ? `${props.name} 的签名` : '签名画布'))
+
 const emit = defineEmits<{
   change: [strokes: SignatureStrokes]
   complete: []
@@ -124,6 +126,8 @@ const canvasStyle = computed(() => ({
     <div :style="stageStyle">
       <canvas
         ref="canvas"
+        role="img"
+        :aria-label="canvasLabel"
         :style="canvasStyle"
         @pointerdown="onDown"
         @pointermove="onMove"

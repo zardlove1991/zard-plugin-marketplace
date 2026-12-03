@@ -32,15 +32,15 @@ export default {
     ariaLabel: '无障碍标签'
   },
   props: [
-    p('name', 'string', 'heart', '注册表里的图标名（kebab-case）', 'text'),
-    p('interaction', '"hover-replay" | "hover" | "hover-loop" | "click-replay" | "click-toggle" | "loop"', '', '交互方式；留空用图标自带的那种', 'select', { options: interactionOptions }),
-    p('active', 'boolean', false, '受控状态（click-toggle 用）：勾上表示停在末态；不勾表示交给组件自己管', 'switch'),
+    p('name', 'string', 'heart', '注册表里的图标名（kebab-case）', 'text', { example: true }),
+    p('interaction', '"hover-replay" | "hover" | "hover-loop" | "click-replay" | "click-toggle" | "loop"', '', '交互方式；留空用图标自带的那种', 'select', { example: true, options: interactionOptions }),
+    p('active', 'boolean', undefined, '受控状态（click-toggle 用）：勾上表示停在末态；不传表示交给组件自己管', 'switch'),
     p('size', 'number', 24, '图标尺寸（像素）', 'slider', { min: 16, max: 96, step: 4, unit: 'px' }),
     p('speed', 'number', 1, '播放速度倍率', 'slider', { min: 0.25, max: 2, step: 0.25, unit: '×' }),
-    p('strokeColor', 'string', '', '描边色；留空继承文字颜色', 'color'),
-    p('fillColor', 'string', '', '填充色；留空继承描边色', 'color'),
-    p('loop', 'boolean', false, '强制循环：勾上一定循环；不勾按图标自带的交互方式推断', 'switch'),
-    p('autoplay', 'boolean', false, '强制自动播放：勾上一定自动播；不勾按图标自带的交互方式推断', 'switch'),
+    p('strokeColor', 'string', '', '描边色；留空继承文字颜色', 'color', { example: true }),
+    p('fillColor', 'string', '', '填充色；留空继承描边色', 'color', { example: true }),
+    p('loop', 'boolean', undefined, '强制循环：勾上一定循环；不传按图标自带的交互方式推断', 'switch'),
+    p('autoplay', 'boolean', undefined, '强制自动播放：勾上一定自动播；不传按图标自带的交互方式推断', 'switch'),
     p('ariaLabel', 'string', '', '无障碍标签；留空视为纯装饰图标', 'text')
   ],
   events: [

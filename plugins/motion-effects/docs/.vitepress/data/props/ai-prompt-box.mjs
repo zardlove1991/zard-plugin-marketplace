@@ -34,7 +34,7 @@ export default {
     p('maxFileSize', 'number', 10485760, '单文件体积上限（字节）', 'number', { min: 1024, max: 52428800, step: 1048576 }),
     p('modelValue', 'string', undefined, '输入文本（v-model）'),
     p('mode', '"search" | "think" | "canvas" | null', undefined, '当前模式（v-model:mode）'),
-    p('labels', 'Partial<AIPromptBoxLabels>', undefined, '覆盖默认英文文案，例如中文界面')
+    p('labels', 'Partial<AIPromptBoxLabels>', {}, '覆盖默认英文文案，例如中文界面')
   ],
   events: [
     { name: 'send', args: '[message: string, files: File[]]', desc: '发送文本或语音占位消息' },

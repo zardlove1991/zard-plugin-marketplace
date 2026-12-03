@@ -28,9 +28,9 @@ import {
   X,
   Zap,
   ArrowDownToLine
-} from '@lucide/vue'
+} from '../icons/lucide'
 
-/** 数据层只存图标名；渲染时统一映射到 @lucide/vue 组件。 */
+/** 数据层只存图标名；渲染时统一映射到 icons/lucide 里的组件。 */
 const icons: Record<string, Component> = {
   'arrow-down-right': ArrowDownRight,
   'arrow-right': ArrowRight,

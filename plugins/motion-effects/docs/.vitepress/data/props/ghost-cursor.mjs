@@ -56,6 +56,6 @@ export default {
     p('fadeDurationMs', 'number', undefined, '淡出时长'),
     p('targetPixels', 'number', undefined, 'shade 通道的像素预算，越小越省 GPU'),
     p('className', 'string', '', '根元素的额外 class'),
-    p('style', 'object', '{}', '根元素的内联样式')
+    p('style', 'object', '{}', '根元素的内联样式', { example: true })
   ]
 }

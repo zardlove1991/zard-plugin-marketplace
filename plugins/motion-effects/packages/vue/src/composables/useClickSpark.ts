@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted } from 'vue'
 import type { Ref } from 'vue'
 
@@ -465,7 +466,7 @@ export function useClickSpark({ root, layer, getSettings }: ClickSparkOptions) {
     if (!host) return
     reduced =
       typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      prefersReducedMotion()
     host.addEventListener('pointerdown', onPointerDown)
     host.addEventListener('click', onClick)
   })

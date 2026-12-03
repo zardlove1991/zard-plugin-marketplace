@@ -43,7 +43,7 @@ export default {
     p('activeTextColor', 'string', '#18181b', '选中项文字颜色', 'color'),
     p('ariaLabel', 'string', 'Segmented control', '无障碍标签'),
     p('defaultValue', 'string', undefined, '非受控时的初始值'),
-    p('items', 'string[] | RubberSegmentItem[]', '[]', '{ value, label, icon? }；字符串自动展开为 value/label'),
+    p('items', 'string[] | RubberSegmentItem[]', '[]', '{ value, label, icon? }；字符串自动展开为 value/label', { example: true }),
     p('className', 'string', '', '根元素的额外 class')
   ],
   events: [

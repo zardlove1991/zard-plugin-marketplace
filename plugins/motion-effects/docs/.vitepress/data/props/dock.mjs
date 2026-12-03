@@ -48,7 +48,7 @@ export default {
     p('panelHeight', 'number', 68, 'dock 条的厚度（px）', 'number', { min: 40, max: 120, step: 2, unit: 'px' }),
     p('gap', 'number', 10, '图标间距（px）', 'number', { min: 0, max: 32, step: 1, unit: 'px' }),
     p('roundness', 'number', 0.5, '图标与条子的圆角 0–1', 'slider', { min: 0, max: 1, step: 0.05 }),
-    p('spring', '{ mass?, stiffness?, damping? }', '{ mass: 0.1, stiffness: 150, damping: 12 }', '放大用的弹簧参数'),
+    p('spring', '{ mass?, stiffness?, damping? }', '{ mass: 0.1, stiffness: 150, damping: 12 }', '放大用的弹簧参数', { example: true }),
     p('bounce', 'boolean', true, '点击时图标弹跳', 'switch'),
     p('autoHide', 'boolean', false, '指针离开后自动收起', 'switch'),
     p('tiles', 'boolean', true, '图标后面画圆角底板', 'switch'),

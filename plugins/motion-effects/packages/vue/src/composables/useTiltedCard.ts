@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 
 const FLIP_THRESHOLD = 6
@@ -66,7 +67,7 @@ export function useTiltedCard(options: UseTiltedCardOptions) {
     const surface = body.value
     if (!host || !surface) return
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     const coarse = window.matchMedia('(hover: none) and (pointer: coarse)').matches
     const s = {
       amplitude: clamp(amplitude(), 0, 60),
