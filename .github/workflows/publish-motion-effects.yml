@@ -1,0 +1,77 @@
+name: Publish Motion Effects
+
+on:
+  push:
+    tags:
+      - 'motion-effects-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-motion-effects
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: plugins/motion-effects
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/motion-effects-v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#motion-effects-v}"
+          PKG_VERSION="$(node -p "require('./packages/vue/package.json').version")"
+          echo "tag=$TAG_VERSION package=$PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag version ($TAG_VERSION) does not match packages/vue/package.json ($PKG_VERSION)"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check (tests / types / props / identifiers / icons)
+        run: pnpm check
+
+      - name: Build publishable library
+        run: pnpm build:lib
+
+      - name: Read package version
+        id: pkg
+        working-directory: plugins/motion-effects/packages/vue
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if npm view "@motion-effects/vue@$VERSION" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "Version $VERSION is already on npm; publish will be skipped."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Use npm with trusted publishing support
+        run: npm install --global npm@11.15.0
+
+      - name: Publish to npm
+        if: steps.pkg.outputs.published == 'false'
+        working-directory: plugins/motion-effects/packages/vue
+        run: npm publish --registry=https://registry.npmjs.org --access public
