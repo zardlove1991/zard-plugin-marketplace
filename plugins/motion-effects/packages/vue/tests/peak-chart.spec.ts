@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PeakChart from '../src/components/PeakChart.vue'
 import { advanceFrames } from './helpers/frames'
@@ -35,6 +36,31 @@ const digitsText = (wrapper: ReturnType<typeof mountChart>) =>
   wrapper.find('[data-part="value"] span span + span').text()
 
 describe('PeakChart', () => {
+  describe('画布出血定位不被重渲染覆盖', () => {
+    // 回归：canvas 的 left/top 由 setup() 一次性设成出血偏移（-bxc/-byc）。
+    // 模板若把 left/top 硬绑成 0px，点开周期下拉等任何重渲染都会把它覆盖回 0，
+    // 曲线随之右移/下移溢出卡片。left/top 不交给模板绑定，由 setup() 独占。
+    it('切换周期下拉（重渲染）后保留 setup 设好的 left/top', async () => {
+      const wrapper = mountChart({ width: 420 })
+      await nextTick()
+      const canvas = wrapper.find('canvas').element as HTMLCanvasElement
+      // jsdom 无 2d 上下文，setup 走早退分支不会设偏移；这里模拟它设好的出血偏移
+      canvas.style.left = '-135px'
+      canvas.style.top = '-68px'
+
+      await wrapper.find('.pc-pill').trigger('click') // 打开下拉 → 重渲染
+      await nextTick()
+      expect(canvas.style.left).toBe('-135px')
+      expect(canvas.style.top).toBe('-68px')
+
+      await wrapper.find('.pc-menu__option').trigger('click') // 选周期 → 再次重渲染
+      await nextTick()
+      expect(canvas.style.left).toBe('-135px')
+      expect(canvas.style.top).toBe('-68px')
+      wrapper.unmount()
+    })
+  })
+
   describe('静态结构与降级（无 canvas 2d）', () => {
     it('渲染默认文案与终态数字', () => {
       const wrapper = mountChart()

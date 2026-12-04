@@ -417,7 +417,7 @@ const captionStyle = computed<CSSProperties>(() => ({
         ref="canvas"
         class="pc-canvas"
         aria-hidden="true"
-        :style="{ position: 'absolute', left: '0px', top: '0px', pointerEvents: 'none', filter: tint }"
+        :style="{ position: 'absolute', pointerEvents: 'none', filter: tint }"
       />
       <!-- chart hover surface -->
       <div
