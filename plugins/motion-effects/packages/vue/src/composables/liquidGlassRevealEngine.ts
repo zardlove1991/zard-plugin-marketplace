@@ -1,8 +1,6 @@
 // @ts-nocheck
 // WebGL2 SDF 液态玻璃 Logo 揭示：着色器 / SDF / 时间曲线逐段照搬 React 原件。
 
-import * as React from "react"
-
 
 /*
  * 21st.dev Glass Reveal: the 21st.dev mark lingers big against the rim of a clear glass tile, the
@@ -779,43 +777,4 @@ export function frameAt(T: number, P: Settings, outro = 0) {
   }
 }
 
-/* ------------------------------------------------------------------ *
- * Component
- * ------------------------------------------------------------------ */
-interface GlassIconRevealProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "children"> {
-  /** SVG markup (`<svg …>…</svg>`) or an image URL. Only the shape is used unless `originalColors` is on */
-  logo: string
-  /** Starting preset: light glass over a pale backdrop, or dark glass with an icon plate */
-  look?: Look
-  /** Backdrop colour (hex). Match it to the page: the canvas paints it */
-  background?: string
-  logoColor?: string
-  /** Colour of the tile behind the logo while `iconPlate` is on */
-  plateColor?: string
-  iconPlate?: boolean
-  /** End on the flat icon plate (an app icon, a badge) instead of the bare logo */
-  keepPlate?: boolean
-  /** Keep the logo's own colours instead of `logoColor` */
-  originalColors?: boolean
-  /** Largest tile size in px; it shrinks to fit the container */
-  tileSize?: number
-  /** Logo half size relative to the tile's half size */
-  logoScale?: number
-  /** Logo size once the glass is gone, relative to `logoScale` */
-  finalScale?: number
-  /** Shift of the logo's centre, in tile half sizes (y up) */
-  logoOffset?: [number, number]
-  loop?: boolean
-  /** Seconds the finished logo stays before the next loop */
-  hold?: number
-  speed?: number
-  /** Freeze the reveal at this many seconds instead of playing it (scroll-driven or static use).
-   * Past the reveal it runs on through the loop pause and the blur-out, so 0 … end + hold + 0.5 is
-   * one seamless loop */
-  time?: number
-  /** Fine-tune the glass and the motion */
-  tuning?: Partial<GlassTuning>
-  /** Accessible name of the logo */
-  label?: string
-}
 

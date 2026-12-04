@@ -36,6 +36,7 @@ const componentFiles = fs
 
 const entries = {
   index: path.join(srcDir, 'index.ts'),
+  engines: path.join(srcDir, 'engines.ts'),
   icons: path.join(srcDir, 'icons', 'index.ts'),
   lottie: path.join(srcDir, 'lottie', 'index.ts'),
   presets: path.join(srcDir, 'presets.ts'),
@@ -116,6 +117,30 @@ if (!componentCss.length) {
   process.exit(1)
 }
 
+/* ---------- 4.5 dist 消费自动注入 CSS ---------- */
+
+// Vite lib-mode + cssCodeSplit 把 CSS 拆成独立 .css 文件，JS 产物默认不引它们：
+// 源码消费（Vite 编译 .vue）时 <style src> 自动注入，但 dist 消费（exports 指向 dist/*.js）
+// 会丢全部样式。这里给每个入口补一行 side-effect CSS import，让两种消费行为一致。
+// 追加在文件末尾（ESM import 会提升），不改动既有行号，保住 sourcemap 偏移。
+const cssByName = new Map(componentCss.map(name => [name.replace(/\.css$/, ''), name]))
+let injected = 0
+// 全量入口：barrel 消费 = 整库，注入全部组件 CSS
+const indexFile = path.join(distDir, 'index.js')
+if (fs.existsSync(indexFile)) {
+  const lines = componentCss.map(name => `import "./${name}";`).join('\n')
+  fs.appendFileSync(indexFile, `\n${lines}\n`)
+  injected += componentCss.length
+}
+// 单组件入口：只注入自己的 CSS（按需引入不拖全量样式）
+for (const [name, css] of cssByName) {
+  const entry = path.join(distDir, 'components', `${name}.js`)
+  if (!fs.existsSync(entry)) continue
+  fs.appendFileSync(entry, `\nimport "../${css}";\n`)
+  injected++
+}
+console.log(`[build] ✓ dist 入口注入 ${injected} 条 CSS side-effect import`)
+
 /* ---------- 5. exports 校验（仅 --sync-pkg 时写回 package.json） ---------- */
 
 const syncPkg = process.argv.includes('--sync-pkg')
@@ -141,6 +166,10 @@ const exportsMap = {
   './resolver': {
     types: './dist/types/resolver.d.ts',
     import: './dist/resolver.js'
+  },
+  './engines': {
+    types: './dist/types/engines.d.ts',
+    import: './dist/engines.js'
   },
   './components/*.css': './dist/*.css',
   './components/*': {

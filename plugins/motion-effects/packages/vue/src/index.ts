@@ -273,6 +273,10 @@ export type {
   LottieAnimationData
 } from './lottie/player'
 
+/** 轻量鼠标跟随倾斜（attach to any element，平台注入缝） */
+export { useCardTilt } from './composables/useCardTilt'
+export type { CardTiltOptions, CardTiltReturn } from './composables/useCardTilt'
+
 /** 共享动效原语：新组件默认用它们处理降级与帧循环 */
 export {
   prefersReducedMotion,
