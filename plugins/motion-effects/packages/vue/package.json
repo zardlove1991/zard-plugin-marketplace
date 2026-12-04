@@ -1,6 +1,6 @@
 {
   "name": "@motion-effects/vue",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Vue 3 特效组件库：35 个高保真交互动效组件 + 300 个微动画图标，零构建依赖也能按需引入",
   "license": "MIT",
