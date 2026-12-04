@@ -47,9 +47,6 @@ const BLOOM_ITERATIONS = 4;
 const BLOOM_THRESHOLD = 0.3;
 const BLOOM_KNEE = 0.7;
 
-const ROOT = 'pointer-events-none fixed inset-0 data-[contained]:absolute';
-const CANVAS = 'block h-full w-full';
-
 const VERTEX = `#version 300 es
 precision highp float;
 in vec2 aPosition;

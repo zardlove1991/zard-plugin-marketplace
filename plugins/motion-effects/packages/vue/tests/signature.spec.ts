@@ -37,7 +37,6 @@ describe('Signature', () => {
     const canvas = wrapper.find('canvas').element as HTMLElement
     expect(canvas.style.cursor).toBe('crosshair')
     expect(wrapper.find('.signature > div').element).toBeTruthy()
-    const stage = wrapper.find('.signature > div').element as HTMLElement
   })
 
   it('exposes play / clear / undo / getStrokes / toSVG / toDataURL', () => {

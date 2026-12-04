@@ -196,9 +196,6 @@ function onDialogClose() {
   modal.value = null
 }
 
-function onDialogBackdrop(event: MouseEvent) {
-  if (event.target === event.currentTarget) (event.currentTarget as HTMLDialogElement).close()
-}
 
 function openNotifications() {
   readNotices.value = true

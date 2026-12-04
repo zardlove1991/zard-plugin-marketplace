@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useSlots, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { CheckmarkBadge01Icon, FingerPrintIcon, HugeiconsIcon
 } from '../icons/hugeicons'
 import { useReflectiveCard } from '../composables/useReflectiveCard'
@@ -96,7 +96,6 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{ 'webcam-error': [error: Error] }>()
-const slots = useSlots()
 const root = useTemplateRef<HTMLElement>('root')
 const body = useTemplateRef<HTMLElement>('body')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')

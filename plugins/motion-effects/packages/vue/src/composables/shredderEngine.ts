@@ -202,30 +202,12 @@ export function createShredderEngine(options: ShredderEngineOptions): ShredderEn
   const rootEl = options.root;
   const onOrderChange = options.onOrderChange;
   let list = null;
+  // 其余配置字段由 applyConfig(options) 逐字段重读（o.xxx ?? 默认值），
+  // 这里只解构真正作为局部绑定使用的三项，避免死绑定触发 no-unused-vars。
   const {
     items = [],
-    onShred,
-    onReorder,
-    width = 340,
-    height = 460,
-    inset = 14,
-    gap = 10,
-    slitHeight = 4,
     fallHeight = 140,
-    feedSpeed = 180,
-    bite = 18,
-    autoFeed = true,
-    stripWidth = 10,
-    curl = 1,
     autoAnimate = false,
-    loop = false,
-    loopAfterDelete = false,
-    dragTilt = 6,
-    lift = 1.02,
-    slitColor = "#3f3f46",
-    color = "#f5f5f5",
-    disabled = false,
-    className = ""
   } = options;
   const effects = [];
   const cleanups = [];

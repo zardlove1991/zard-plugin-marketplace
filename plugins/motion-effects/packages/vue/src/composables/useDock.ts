@@ -73,7 +73,6 @@ const HOP = 0.4
 const HOP_TIME = 0.38
 const HOLD_TIME = 450
 const MENU_GAP = 8
-const POP = 'cubic-bezier(0.2, 1.25, 0.4, 1)'
 
 export const DOCK_THEMES: Record<DockTheme, Record<string, string>> = {
   dark: {

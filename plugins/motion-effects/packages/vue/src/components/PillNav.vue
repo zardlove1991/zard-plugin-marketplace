@@ -194,7 +194,6 @@ const vars = computed(() => {
   }
   return { ...out, ...props.style }
 })
-const face = (item: PillNavItem) => [item.icon, item.label]
 </script>
 
 <template>

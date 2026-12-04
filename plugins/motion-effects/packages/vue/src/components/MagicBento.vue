@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, ref, useSlots, useTemplateRef } from 'vue'
+import { computed, getCurrentInstance, ref, useTemplateRef } from 'vue'
 import { useMagicBento } from '../composables/useMagicBento'
 import { DEFAULT_ITEMS, INK, clamp, inkFor, parseRgb, vars } from '../composables/magicBentoHelpers'
 import MagicBentoVisual from './MagicBentoVisual.vue'
@@ -67,7 +67,6 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{ 'item-click': [item: MagicBentoItem, index: number] }>()
-const slots = useSlots()
 const root = useTemplateRef<HTMLElement>('root')
 const cellEls: (HTMLElement | null)[] = []
 const cardEls: (HTMLElement | null)[] = []
@@ -77,7 +76,8 @@ const setCardRef = (index: number) => (el: unknown) => { cardEls[index] = (el as
 const setStarRef = (index: number) => (el: unknown) => { starEls[index] = [(el as HTMLElement | null) ?? null] }
 const cols = ref(Math.max(1, Math.round(props.columns)))
 
-const { engine } = useMagicBento({
+// 引擎创建有副作用（挂监听/帧循环），保留调用但不绑定未使用的返回值
+useMagicBento({
   root, cellEls, cardEls, starEls, cols,
   items: () => props.items,
   columns: () => props.columns,

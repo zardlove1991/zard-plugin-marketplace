@@ -69,13 +69,6 @@ interface FakeOscillator {
   stop: ReturnType<typeof vi.fn>
 }
 
-interface FakeAudioContext {
-  currentTime: number
-  destination: unknown
-  oscillators: FakeOscillator[]
-  close: ReturnType<typeof vi.fn>
-}
-
 /** 最小的 AudioContext：能建振荡器与增益，记下 start / stop / close 的调用 */
 function installAudio() {
   const contexts: FakeAudioContext[] = []
