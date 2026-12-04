@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from './usePrefersReducedMotion'
+import { useRafLoop } from './useRafLoop'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 /**
@@ -528,6 +529,10 @@ export function usePeakChart(options: PeakChartEngineOptions) {
 
   let teardown: () => void = () => {}
 
+  // 帧循环只有一个：setup() 每次重建画布时只换掉逐帧函数，循环本身随组件卸载自动停
+  let onFrame: (() => void) | null = null
+  const frames = useRafLoop({ onFrame: () => onFrame?.() })
+
   const setup = (): (() => void) => {
     const canvas = options.canvas()
     const card = options.card()
@@ -567,7 +572,6 @@ export function usePeakChart(options: PeakChartEngineOptions) {
     let clock = reduce ? T_REST + 0.01 : 0
     let started = reduce
     let visible = true
-    let raf = 0
     let last = performance.now()
 
     const roundRect = () => {
@@ -771,18 +775,18 @@ export function usePeakChart(options: PeakChartEngineOptions) {
         return L.morph < 1 || Math.abs(L.hoverMix - (L.hover !== null ? 1 : 0)) > 0.001
       return true
     }
-    const tick = () => {
-      raf = 0
+    onFrame = () => {
       const now = performance.now()
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
       last = now
       draw(dt)
-      if (visible && !document.hidden && busy()) raf = requestAnimationFrame(tick)
+      if (!(visible && !document.hidden && busy())) frames.stop()
     }
     const kick = () => {
-      if (!raf && visible && !document.hidden) {
+      // 只在没在跑时重置 last：恢复后的第一帧 dt 是「唤醒到出帧」的间隔，不是 0
+      if (!frames.isRunning() && visible && !document.hidden) {
         last = performance.now()
-        raf = requestAnimationFrame(tick)
+        frames.start()
       }
     }
     L.kick = kick
@@ -792,9 +796,8 @@ export function usePeakChart(options: PeakChartEngineOptions) {
       if (visible) {
         started = true
         kick()
-      } else if (raf) {
-        cancelAnimationFrame(raf)
-        raf = 0
+      } else {
+        frames.stop()
       }
     })
     io.observe(card)
@@ -805,7 +808,8 @@ export function usePeakChart(options: PeakChartEngineOptions) {
     return () => {
       io.disconnect()
       document.removeEventListener('visibilitychange', onVis)
-      if (raf) cancelAnimationFrame(raf)
+      frames.stop()
+      onFrame = null
       L.kick = () => {}
     }
   }

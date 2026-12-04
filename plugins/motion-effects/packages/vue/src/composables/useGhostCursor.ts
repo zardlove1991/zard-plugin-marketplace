@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { BLUR, COMPOSITE, DOWN, SHADE, SIM, VERTEX } from './ghostCursorShaders'
+import { useRafLoop } from './useRafLoop'
 import type { GhostCursorSettings } from '../types'
 
 const INTRO_MS = 1900
@@ -137,6 +138,20 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
   let wake: (() => void) | null = null
   let releaseTimer = 0
 
+  // 帧循环只有两个，都建在组件这一层、随组件卸载自动停；start() 每次重建引擎时只换掉回调：
+  // loop 跑模拟与渲染；cleanupLoop 等并行编译的着色器链接完成后，删除上一轮引擎的着色器 / 程序
+  let tick: ((now: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: (_delta, _elapsed, now) => tick?.(now) })
+  const polls = new Set<() => boolean>()
+  const cleanupLoop = useRafLoop({
+    onFrame: () => {
+      for (const poll of [...polls]) {
+        if (!poll()) polls.delete(poll)
+      }
+      if (!polls.size) cleanupLoop.stop()
+    }
+  })
+
   /** 引擎：整体重放，generation 变化时（上下文恢复）重建 */
   watch(generation, () => start())
 
@@ -200,18 +215,29 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
     const complete = () =>
       !parallel || linked.every(item => !item || Boolean(gl.getProgramParameter(item.program, parallel.COMPLETION_STATUS_KHR)))
 
-    const discard = () => {
-      if (gl.isContextLost()) return
-      if (!ready && !complete()) {
-        requestAnimationFrame(discard)
-        return
-      }
+    const freePrograms = () => {
       for (const item of linked) {
         if (!item) continue
         if (item.fragment) gl.deleteShader(item.fragment)
         gl.deleteProgram(item.program)
       }
       if (vertex) gl.deleteShader(vertex)
+    }
+    // 开了并行编译时，链接没完成就不能删着色器：交给清理循环每帧看一眼，完成了再删
+    const discard = () => {
+      if (gl.isContextLost()) return
+      if (ready || complete()) {
+        freePrograms()
+        return
+      }
+      const poll = (): boolean => {
+        if (gl.isContextLost()) return false
+        if (!ready && !complete()) return true
+        freePrograms()
+        return false
+      }
+      polls.add(poll)
+      cleanupLoop.start()
     }
 
     if (!vertex || linked.some(item => !item)) {
@@ -295,7 +321,6 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
     const puffs: Array<{ x: number; y: number }> = []
     let presence = 0
     let current = 0
-    let raf = 0
     let last = 0
     let clock = 0
     let visible = true
@@ -440,14 +465,21 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
       }
     }
 
-    const frame = (now: number) => {
-      raf = 0
-      if (lost || disposed) return
+    // now 是动画帧的时间戳。步长仍由 last 自己算：wake / hold 把 last 追平到 performance.now()，
+    // 帧里再取 max，和迁移前逐帧一致
+    tick = (now: number) => {
+      if (lost || disposed) {
+        loop.stop()
+        return
+      }
       if (!ready) {
-        if (gl.isContextLost()) return
+        if (gl.isContextLost()) {
+          loop.stop()
+          return
+        }
         if (!finish()) {
           hold()
-          if (visible && pageVisible) raf = requestAnimationFrame(frame)
+          if (!visible || !pageVisible) loop.stop()
           return
         }
         if (broken) {
@@ -525,15 +557,19 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
         gl.viewport(0, 0, surface.width, surface.height)
         gl.clearColor(0, 0, 0, 0)
         gl.clear(gl.COLOR_BUFFER_BIT)
+        // 光斑淡没了、也没有开场和点击余波：清空画布后停下，等下一次 wake()
+        loop.stop()
         return
       }
-      if (visible && pageVisible) raf = requestAnimationFrame(frame)
+      if (!visible || !pageVisible) loop.stop()
     }
 
     wake = () => {
-      if (raf || lost || !visible || !pageVisible || disposed) return
+      if (lost || !visible || !pageVisible || disposed) return
+      // 已经在跑就不动 last：否则紧跟其后的那一帧步长会被这一下截短
+      if (loop.isRunning()) return
       last = performance.now()
-      raf = requestAnimationFrame(frame)
+      loop.start()
     }
 
     const locate = (event: PointerEvent) => {
@@ -583,8 +619,7 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
     const onLost = (event: Event) => {
       event.preventDefault()
       lost = true
-      cancelAnimationFrame(raf)
-      raf = 0
+      loop.stop()
     }
     // 上游靠 generation state 重建；Vue 直接 ref++，watch 会重放整个引擎
     const onRestored = () => { generation.value += 1 }
@@ -614,7 +649,8 @@ export function useGhostCursor({ root, canvas, settings }: UseGhostCursorOptions
     const dispose = () => {
       if (disposed) return
       disposed = true
-      cancelAnimationFrame(raf)
+      loop.stop()
+      tick = null
       wake = null
       resizeObserver.disconnect()
       intersection.disconnect()

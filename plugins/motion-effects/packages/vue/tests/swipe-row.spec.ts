@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import SwipeRow from '../src/components/SwipeRow.vue'
 import type { SwipeAction } from '../src/types'
 import { nextFrame } from './helpers/frames'

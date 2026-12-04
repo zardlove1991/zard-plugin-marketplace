@@ -82,7 +82,7 @@ export function useUsage({ schema, values, all }: UsageOptions) {
     )
     const out: Tok[][] = [
       [kw(SCRIPT_OPEN), plain(' setup'), kw('>')],
-      [kw('import'), plain(` { ${schema.component} } `), kw('from'), str(" '@motion-effects/vue'")],
+      [kw('import'), plain(` ${schema.component} `), kw('from'), str(` '@motion-effects/vue/components/${schema.component}'`)],
       [kw(SCRIPT_CLOSE)],
       [],
       [kw(TEMPLATE_OPEN)]

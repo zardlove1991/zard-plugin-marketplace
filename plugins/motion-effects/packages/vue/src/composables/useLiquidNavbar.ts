@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, shallowRef, type ShallowRef } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import type { LiquidNavbarFx } from '../types'
 
 /**
@@ -85,7 +86,6 @@ interface NavbarState {
   h: number
   visible: boolean
   reduce: boolean
-  raf: number
   last: number
   time: number
   glc: GlContext | null
@@ -110,7 +110,6 @@ function makeState(): NavbarState {
     h: 0,
     visible: true,
     reduce: false,
-    raf: 0,
     last: 0,
     time: 0,
     glc: null
@@ -309,10 +308,9 @@ export function useLiquidNavbar(options: UseLiquidNavbarOptions) {
     s.mouse.s += (target - s.mouse.s) * Math.min(1, dt * 7)
   }
 
-  function loop() {
-    if (s.raf) return
-    s.last = performance.now()
-    const tick = () => {
+  // 帧循环只有一个：可见时持续出帧，reduced-motion 下只在还有东西在动时才画，闲下来自己停；loop() 随时再唤起。
+  const frames = useRafLoop({
+    onFrame: () => {
       // 帧时间统一取 performance.now()：last 与 lagFrom 也是它记的。rAF 回调的时间戳在部分宿主里
       // 不是同一个时钟，混用会算出负的 dt，弹簧直接发散（真实浏览器里两者一致，行为不变）
       const now = performance.now()
@@ -325,10 +323,14 @@ export function useLiquidNavbar(options: UseLiquidNavbarOptions) {
       const meniscusMoving = s.mouse.on ? 1 - s.mouse.s > 0.01 : s.mouse.s > 0.01
       const busy = s.moving || s.rips.length > 0 || s.sats.length > 0 || meniscusMoving
       // ambient water keeps moving while visible; reduced-motion only animates on change
-      if (s.visible && (!s.reduce || busy)) s.raf = requestAnimationFrame(tick)
-      else s.raf = 0
+      if (!(s.visible && (!s.reduce || busy))) frames.stop()
     }
-    s.raf = requestAnimationFrame(tick)
+  })
+
+  function loop() {
+    if (frames.isRunning()) return
+    s.last = performance.now()
+    frames.start()
   }
 
   /* ---- layout ---- */
@@ -497,8 +499,7 @@ export function useLiquidNavbar(options: UseLiquidNavbarOptions) {
     intersectionObserver?.disconnect()
     resizeObserver?.disconnect()
     document.removeEventListener('visibilitychange', onVisibility)
-    cancelAnimationFrame(s.raf)
-    s.raf = 0
+    frames.stop()
     clearTimeout(dropTimer)
     // 上游卸载时不关音频上下文，这里关掉，免得卸载后还占着一路音频
     void audio?.close().catch(() => {})

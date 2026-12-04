@@ -1,5 +1,6 @@
 import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import type { AnimatedListAnimation, AnimatedListItem, AnimatedListSettings } from '../types'
 
 const HIDDEN: Record<string, { above: string; below: string }> = {
@@ -54,6 +55,10 @@ export function useAnimatedList({
   let keyboard = false
   let navigating = false
 
+  // 帧循环只有一个：onMounted 里把逐帧函数装上；指示条的弹簧落定后循环自己停，卸载时自动停
+  let onFrame: ((delta: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: delta => onFrame?.(delta), maxDelta: 50 })
+
   onMounted(() => {
     const host = root.value
     const view = viewport.value
@@ -75,8 +80,6 @@ export function useAnimatedList({
     let entered = false
     let engaged = false
     let pointer = [0, 0]
-    let raf = 0
-    let last = 0
 
     const mode = (): AnimatedListAnimation | 'none' => {
       const chosen = settings.animation
@@ -105,10 +108,8 @@ export function useAnimatedList({
       bar.style.height = `${motion.h.toFixed(2)}px`
     }
 
-    const frame = (now: number) => {
-      raf = 0
-      const dt = Math.min(0.05, (now - last) / 1000 || 0)
-      last = now
+    onFrame = delta => {
+      const dt = Math.min(0.05, delta / 1000 || 0)
       const omega = 30
       const zeta = 0.78
       const steps = Math.max(1, Math.ceil(dt / (1 / 240)))
@@ -129,7 +130,8 @@ export function useAnimatedList({
         motion.vy = motion.vh = 0
       }
       write()
-      if (moving) raf = requestAnimationFrame(frame)
+      // 弹簧落定就停下，等下一次 place()
+      if (!moving) loop.stop()
     }
 
     const place = (snap: boolean) => {
@@ -150,10 +152,7 @@ export function useAnimatedList({
         write()
         return
       }
-      if (!raf) {
-        last = performance.now()
-        raf = requestAnimationFrame(frame)
-      }
+      loop.start()
     }
 
     const updateFades = () => {
@@ -311,7 +310,8 @@ export function useAnimatedList({
     engine = { place, syncRing, updateFades, sync }
 
     onBeforeUnmount(() => {
-      cancelAnimationFrame(raf)
+      loop.stop()
+      onFrame = null
       gate?.disconnect()
       resizeObserver.disconnect()
       view.removeEventListener('scroll', onScroll)

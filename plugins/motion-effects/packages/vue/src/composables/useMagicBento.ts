@@ -1,7 +1,8 @@
 // @ts-nocheck
 import { prefersReducedMotion } from './usePrefersReducedMotion'
 // MagicBento 网格 / 聚光 / 粒子 / 倾斜引擎，逐段照搬 React 原件。
-import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import { FLOW, MAGNET, MIN_CELL, MIN_PAIR, REPLAY, STAGGER, TILT, clamp, finite, nameOf } from './magicBentoHelpers'
 
 export interface UseMagicBentoOptions {
@@ -47,6 +48,10 @@ export function useMagicBento(options: UseMagicBentoOptions) {
     intro: intro(), disableAnimations: disableAnimations(), onItemClick, glow: glow()
   })
 
+  // 帧循环只有一个：start() 每次重建引擎时只换掉逐帧函数，循环本身随组件卸载自动停
+  let onFrame: ((delta: number, now: number) => void) | null = null;
+  const loop = useRafLoop({ onFrame: (delta, _elapsed, now) => onFrame?.(delta, now), maxDelta: 50 });
+
   function start() {
     teardown?.()
     teardown = null
@@ -68,8 +73,6 @@ export function useMagicBento(options: UseMagicBentoOptions) {
     let rects = [];
     let bounds = null;
     let dirty = true;
-    let raf = 0;
-    let last = 0;
     let visible = true;
     let entered = !playIntro;
     let settleTimer = 0;
@@ -200,10 +203,8 @@ export function useMagicBento(options: UseMagicBentoOptions) {
         ) + 140;
     };
 
-    const frame = now => {
-      raf = 0;
-      const dt = Math.min(0.05, (now - last) / 1000 || 0);
-      last = now;
+    onFrame = (delta, now) => {
+      const dt = Math.min(0.05, delta / 1000 || 0);
       if (dirty) measure();
       const s = opts();
       const cards = cardEls;
@@ -339,13 +340,12 @@ export function useMagicBento(options: UseMagicBentoOptions) {
         }
       });
 
-      if (busy && visible) raf = requestAnimationFrame(frame);
+      // 没有在动的量、或者滚出视口了，就停下等下一次 wake()
+      if (!(busy && visible)) loop.stop();
     };
 
     const wake = () => {
-      if (raf || !visible) return;
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
+      if (visible) loop.start();
     };
 
     const cardIndex = target => {
@@ -509,7 +509,8 @@ export function useMagicBento(options: UseMagicBentoOptions) {
     };
 
     teardown = () => {
-      cancelAnimationFrame(raf);
+      loop.stop();
+      onFrame = null;
       window.clearTimeout(settleTimer);
       window.clearTimeout(introTimer);
       gate?.disconnect();

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { fanSlot, hashString, rng } from '../composables/glassFolderArt'
+import { useRafLoop } from '../composables/useRafLoop'
 import {
   BACK_PATH, FRONT_H, FRONT_PATH, H, HEADROOM, MAX_VISIBLE,
   SAMPLE_FILES, SHEET_H, SHEET_W, W
@@ -161,14 +162,21 @@ onMounted(() => {
 })
 let cleanupEntrance: (() => void) | null = null
 
+// 指针位置合并到下一帧再写进 CSS 变量：同一帧内连续多次 move 只写一次，写完循环就停
+let writePointer: (() => void) | null = null
+const pointerLoop = useRafLoop({
+  onFrame: () => {
+    writePointer?.()
+    pointerLoop.stop()
+  }
+})
+
 onMounted(() => {
   const element = root.value
   if (!element) return
-  let raf = 0
   let px = 0
   let py = 0
-  const write = () => {
-    raf = 0
+  writePointer = () => {
     element.style.setProperty('--gf-px', px.toFixed(3))
     element.style.setProperty('--gf-py', py.toFixed(3))
   }
@@ -177,15 +185,16 @@ onMounted(() => {
     const rect = element.getBoundingClientRect()
     px = ((event.clientX - rect.left) / rect.width) * 2 - 1
     py = ((event.clientY - rect.top) / rect.height) * 2 - 1
-    if (!raf) raf = requestAnimationFrame(write)
+    pointerLoop.start()
   }
-  const leave = () => { px = 0; py = 0; if (!raf) raf = requestAnimationFrame(write) }
+  const leave = () => { px = 0; py = 0; pointerLoop.start() }
   element.addEventListener('pointermove', move)
   element.addEventListener('pointerleave', leave)
   cleanupPointer = () => {
+    pointerLoop.stop()
+    writePointer = null
     element.removeEventListener('pointermove', move)
     element.removeEventListener('pointerleave', leave)
-    cancelAnimationFrame(raf)
   }
 })
 let cleanupPointer: (() => void) | null = null

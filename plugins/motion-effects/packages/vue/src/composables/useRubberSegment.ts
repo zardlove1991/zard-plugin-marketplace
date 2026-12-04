@@ -77,7 +77,7 @@ export function useRubberSegment(options: UseRubberSegmentOptions) {
   )
   const t = (seconds: number) => seconds / Math.max(0.1, speed())
 
-  let itemEls: (HTMLButtonElement | null)[] = []
+  const itemEls: (HTMLButtonElement | null)[] = []
   const setItemRef = (i: number) => (el: unknown) => { itemEls[i] = (el as HTMLButtonElement | null) ?? null }
   let slots: Array<{ l: number; r: number }> = []
   let box: DOMRect | null = null

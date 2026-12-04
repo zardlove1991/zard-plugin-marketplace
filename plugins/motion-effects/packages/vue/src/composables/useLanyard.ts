@@ -1,6 +1,7 @@
 // @ts-nocheck
 // three.js 证件卡引擎：结构性改写成 Vue 生命周期，渲染 / 物理 / shader 逻辑逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import * as THREE from 'three'
 import {
   ANCHORS,
@@ -55,6 +56,10 @@ export function useLanyard({ root, getSettings }: UseLanyardOptions) {
   const status = ref<'loading' | 'ready' | 'error'>('loading')
   let applyRef: (() => void) | null = null
   let disposeEngine: (() => void) | null = null
+
+  // 物理模拟的帧循环只有一个，onMounted 里装上逐帧函数；静止、滚出视口、上下文丢失时停下，卸载时自动停
+  let onTick: ((delta: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: delta => onTick?.(delta) })
 
   onMounted(() => {
     const container = root.value
@@ -179,8 +184,6 @@ export function useLanyard({ root, getSettings }: UseLanyardOptions) {
     let applied = {}
     let strapScale = STRAP_WIDTH
     let tileRatio = 2
-    let raf = 0
-    let last = performance.now()
     let time = 0
     let visible = true
     let alive = true
@@ -436,11 +439,9 @@ export function useLanyard({ root, getSettings }: UseLanyardOptions) {
       }
     }
 
-    const tick = now => {
-      raf = 0
-      if (!alive) return
-      const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000))
-      last = now
+    onTick = delta => {
+      // 启动后的第一帧 delta 为 0，被下限托到 1/240 秒，仍在原来 [1/240, 1/30] 的取值范围里
+      const dt = Math.min(1 / 30, Math.max(1 / 240, delta / 1000))
       time += dt
       const current = physics()
       stepSimulation(sim, dt, current, time)
@@ -451,14 +452,14 @@ export function useLanyard({ root, getSettings }: UseLanyardOptions) {
       }
       render()
       const resting = sim.calm > 1.2 && !sim.grab && current.breeze === 0
-      if (visible && !resting) raf = requestAnimationFrame(tick)
+      if (!visible || resting) loop.stop()
     }
 
     const start = () => {
-      if (raf || !visible || !alive) return
+      if (!visible || !alive || loop.isRunning()) return
+      // 只有真的从静止里唤醒才清 calm：循环在跑的时候也反复 start()，否则物理永远停不下来
       sim.calm = 0
-      last = performance.now()
-      raf = requestAnimationFrame(tick)
+      loop.start()
     }
 
     const raycaster = new THREE.Raycaster()
@@ -553,9 +554,9 @@ export function useLanyard({ root, getSettings }: UseLanyardOptions) {
 
     const onContextLost = event => {
       event.preventDefault()
-      cancelAnimationFrame(raf)
-      raf = 0
+      loop.stop()
     }
+    // 上下文恢复：stop() 之后 isRunning() 为 false，start() 会重新唤醒模拟
     const onContextRestored = () => {
       if (alive) start()
     }
@@ -589,7 +590,8 @@ export function useLanyard({ root, getSettings }: UseLanyardOptions) {
 
     disposeEngine = () => {
       alive = false
-      cancelAnimationFrame(raf)
+      loop.stop()
+      onTick = null
       applyRef = null
       resizeObserver.disconnect()
       intersectionObserver.disconnect()

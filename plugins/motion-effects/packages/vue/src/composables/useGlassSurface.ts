@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
-import type { GlassBackdrop, GlassSurfaceChannel, GlassSurfaceRenderer, GlassSurfaceSettings } from '../types'
+import type { GlassBackdrop, GlassSurfaceChannel, GlassSurfaceSettings } from '../types'
+import { useRafLoop } from './useRafLoop'
 
 /* ------------------------------------------------------------------ *
  * 纯计算层：GLSL / 距离场 / 模糊 / 形状描摹，逐段照搬 React 原件。
@@ -488,7 +489,6 @@ export function useGlassSurface({ root, canvas, filterRefs, settings, filterId }
   let uniforms: Record<string, WebGLUniformLocation | null> = {}
   let mapCanvas: HTMLCanvasElement | null = null
   let mapContext: CanvasRenderingContext2D | null = null
-  let frame = 0
   let visible = true
   let drawn = ''
   let stopped = false
@@ -496,6 +496,19 @@ export function useGlassSurface({ root, canvas, filterRefs, settings, filterId }
     node: null, key: '', width: 0, height: 0, mipmapped: false, ready: false
   }
   const mapState: { url: string; ready: boolean } = { url: '', ready: false }
+
+  // WebGL 画面的帧循环：可见、页面在前台、上下文可用时每帧检查一次有没有要重画的，
+  // 任何一条不满足就不出帧，等 wake() 再排。循环随组件卸载自动停。
+  const loop = useRafLoop({
+    onFrame: () => {
+      if (!canvas.value || !root.value) {
+        loop.stop()
+        return
+      }
+      tick()
+    },
+    enabled: () => visible && !document.hidden && gl !== null
+  })
 
   const createResources = (context: WebGL2RenderingContext): boolean => {
     program = compileGlass(context)
@@ -564,10 +577,12 @@ export function useGlassSurface({ root, canvas, filterRefs, settings, filterId }
   }
 
   const tick = () => {
-    frame = 0
-    if (!visible || document.hidden || !gl || !canvas.value || !root.value) return
+    // 可见性、前后台由循环的 enabled 门控挡在回调之前；下面几条不满足时同样不出帧，等 wake()
     const context = gl
-    frame = requestAnimationFrame(tick)
+    if (!context || !canvas.value || !root.value) {
+      loop.stop()
+      return
+    }
     if (mapUrl && mapUrl !== mapState.url) loadMap(mapUrl, root.value, context)
     const node = resolveBackdrop(settings.backdrop)
     if (!node) return
@@ -648,12 +663,11 @@ export function useGlassSurface({ root, canvas, filterRefs, settings, filterId }
   }
 
   const wake = () => {
-    if (!frame && visible && !document.hidden && gl) frame = requestAnimationFrame(tick)
+    loop.start()
   }
   const onLost = (event: Event) => {
     event.preventDefault()
-    cancelAnimationFrame(frame)
-    frame = 0
+    loop.stop()
   }
   const onRestored = () => {
     // 上游调了 preventDefault 却从不重建；这里随浏览器恢复上下文重建资源（见 README 差异）
@@ -669,8 +683,7 @@ export function useGlassSurface({ root, canvas, filterRefs, settings, filterId }
   let activeCanvas: HTMLCanvasElement | null = null
 
   const stopWebgl = () => {
-    cancelAnimationFrame(frame)
-    frame = 0
+    loop.stop()
     intersection?.disconnect()
     intersection = null
     document.removeEventListener('visibilitychange', wake)

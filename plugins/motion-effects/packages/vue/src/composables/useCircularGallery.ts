@@ -2,6 +2,7 @@
 // CircularGallery 引擎：把 React 原件的 useEffect 主体逐段搬成 Vue 生命周期。
 // 渲染（WebGL2）、布局、命中测试、拖拽 / 滚轮 / 键盘逻辑与上游一致。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import {
   CLASSES,
   FRAGMENT,
@@ -50,6 +51,10 @@ export function useCircularGallery({
   let openIndex: ((index: number) => void) | null = null
   let focusIndex: ((index: number) => void) | null = null
   let closeEngine: (() => void) | null = null
+
+  // 帧循环只有一个：onMounted 里把逐帧函数装上。没动静时它自己停，wake() 随时再唤起。
+  let onFrame: ((delta: number, now: number) => void) | null = null
+  const frames = useRafLoop({ onFrame: (delta, _elapsed, now) => onFrame?.(delta, now) })
 
   onMounted(() => {
     const container = root.value
@@ -178,8 +183,6 @@ export function useCircularGallery({
     }
     let cards: any[] = []
     let pool: any[] = []
-    let raf = 0
-    let last = 0
     let visible = true
     let snapTimer = 0
     let lastItems: any = null
@@ -466,17 +469,18 @@ export function useCircularGallery({
       wake()
     }
 
-    const frame = (now: number) => {
-      raf = 0
-      if (!alive) return
+    onFrame = (delta, now) => {
       if (resizePending) {
         resizePending = false
         applyResize()
       }
-      if (!visible || document.hidden) return
+      if (!visible || document.hidden) {
+        frames.stop()
+        return
+      }
       const s = getSettings()
-      const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60
-      last = now
+      // 每次 wake 之后的第一帧按整帧（1/60s）推进，之后按实际帧间隔
+      const dt = delta > 0 ? clamp(delta / 1000, 0.0005, 0.05) : 1 / 60
       if (s.items !== lastItems) {
         lastItems = s.items
         prune(s.items)
@@ -553,12 +557,17 @@ export function useCircularGallery({
         state.intro < 1 ||
         (state.ring !== 0 && state.ring !== 1) ||
         settling
-      if (moving) raf = requestAnimationFrame(frame)
-      else last = 0
+      if (!moving) frames.stop()
     }
 
     function wake() {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame)
+      if (visible && !document.hidden) frames.start()
+    }
+
+    // 对应原来的 `last = 0`：重排一帧，让下一帧按整帧推进，不把中断期间的时间一次补上
+    const resync = () => {
+      frames.stop()
+      wake()
     }
 
     let resizePending = false
@@ -763,18 +772,14 @@ export function useCircularGallery({
     }
 
     const onVisibility = () => {
-      last = 0
-      wake()
+      resync()
     }
 
     const resizeObserver = new ResizeObserver(resize)
     resizeObserver.observe(container)
     const intersection = new IntersectionObserver(entries => {
       visible = entries.some(entry => entry.isIntersecting)
-      if (visible) {
-        last = 0
-        wake()
-      }
+      if (visible) resync()
     })
     intersection.observe(container)
     container.addEventListener('pointerdown', onPointerDown)
@@ -820,7 +825,8 @@ export function useCircularGallery({
 
     onBeforeUnmount(() => {
       alive = false
-      cancelAnimationFrame(raf)
+      frames.stop()
+      onFrame = null
       clearTimeout(snapTimer)
       wakeEngine = null
       openIndex = null

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { paint, recipeOf } from '../composables/glassFolderArt'
-import type { GlassFolderArt, GlassFolderArtPreset } from '../types'
+import type { GlassFolderArtPreset } from '../types'
 
 const props = defineProps<{
   art: GlassFolderArtPreset | Record<string, unknown>

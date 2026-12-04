@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 
 export interface SpecularSettings {
   radius: number
@@ -193,6 +194,16 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
   let wake = () => {}
   let cleanup: (() => void) | undefined
 
+  // 帧循环只有一个：onMounted 里把逐帧函数装上。滚出视口或 WebGL 上下文丢失时暂停，回来接着跑。
+  const visible = ref(true)
+  const contextLost = ref(false)
+  let onTick: ((deltaMs: number) => void) | null = null
+  const loop = useRafLoop({
+    onFrame: deltaMs => onTick?.(deltaMs),
+    enabled: () => visible.value && !contextLost.value,
+    maxDelta: 50
+  })
+
   onMounted(() => {
     const button = options.button.value
     const canvas = options.canvas.value
@@ -217,7 +228,6 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
     let buffer: WebGLBuffer | null = null
     let vao: WebGLVertexArrayObject | null = null
     let uniforms: Record<string, WebGLUniformLocation | null> = {}
-    let contextLost = false
 
     const createResources = () => {
       if (!gl) return
@@ -245,9 +255,6 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
     const view = { width: 1, height: 1, ratio: 1 }
     const pointer = { x: 0, y: 0, known: false }
     const state = { spot: 0, level: 0, press: 0, ready: false }
-    let raf = 0
-    let last = 0
-    let visible = true
 
     const toRgb = (value: string): [number, number, number] => {
       const cached = colors.get(value)
@@ -322,12 +329,11 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
       gl.bindVertexArray(null)
     }
 
-    const frame = (now: number) => {
-      raf = 0
-      if (!visible || !gl || !program) return
+    onTick = (deltaMs: number) => {
+      // 可见性与上下文状态由循环的 enabled 门控挡在回调之前
+      if (!gl || !program) return
       const s = options.getSettings()
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60
-      last = now
+      const dt = deltaMs > 0 ? Math.min(0.05, deltaMs / 1000) : 1 / 60
       const target = aim(s)
       const spinning = s.autoAnimate && !reduce
       const steering = !!target && target.near > 0
@@ -351,12 +357,11 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
         Math.abs(diff) > 0.0002 ||
         Math.abs(level - state.level) > 0.001 ||
         state.press > 0.002
-      if (settling || (spinning && !steering)) raf = requestAnimationFrame(frame)
-      else last = 0
+      if (!settling && !(spinning && !steering)) loop.stop()
     }
 
     const wakeFrame = () => {
-      if (!raf && visible && !contextLost) raf = requestAnimationFrame(frame)
+      loop.start()
     }
 
     const measure = (entry?: ResizeObserverEntry) => {
@@ -402,11 +407,9 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
     let intersection: IntersectionObserver | null = null
     if (typeof IntersectionObserver !== 'undefined') {
       intersection = new IntersectionObserver(entries => {
-        visible = entries.some(entry => entry.isIntersecting)
-        if (visible) {
-          last = 0
-          wakeFrame()
-        }
+        // 变不可见时 enabled 门控会立刻取消排队的帧；变回可见时再唤一帧
+        visible.value = entries.some(entry => entry.isIntersecting)
+        if (visible.value) wakeFrame()
       })
       intersection.observe(button)
     }
@@ -414,13 +417,10 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
     const onContextLost = (event: Event) => {
       // preventDefault 表示"之后请恢复上下文"；恢复事件到达时再重建资源
       event.preventDefault()
-      contextLost = true
-      if (raf) cancelAnimationFrame(raf)
-      raf = 0
-      last = 0
+      contextLost.value = true
     }
     const onContextRestored = () => {
-      contextLost = false
+      contextLost.value = false
       // 丢失前创建的 program / buffer / VAO 已全部失效
       createResources()
       // measure 会重设画布尺寸并补画一帧
@@ -439,8 +439,8 @@ export function useSpecularLight(options: UseSpecularLightOptions) {
     wake = wakeFrame
 
     cleanup = () => {
-      cancelAnimationFrame(raf)
-      raf = 0
+      onTick = null
+      loop.stop()
       resizeObserver?.disconnect()
       intersection?.disconnect()
       window.removeEventListener('pointermove', onPointerMove)

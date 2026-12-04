@@ -1,5 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { GridMotionDirection, GridMotionItem, GridMotionSettings, GridMotionTile } from '../types'
+import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { useRafLoop } from './useRafLoop'
 
 const DIRECTIONS: GridMotionDirection[] = ['alternate', 'left', 'right']
 const IMAGE = /^(https?:\/\/|\/\/|\/|\.\.?\/|data:image\/|blob:)|\.(avif|gif|jpe?g|png|svg|webp)(\?.*)?$/i
@@ -151,6 +153,15 @@ export function useGridMotion({ root, plane, settings }: UseGridMotionOptions) {
   })
   let roCleanup: (() => void) | null = null
 
+  const reduced = usePrefersReducedMotion()
+  const visible = ref(true)
+  let onTick: ((deltaMs: number) => void) | null = null
+  const loop = useRafLoop({
+    onFrame: deltaMs => onTick?.(deltaMs),
+    enabled: () => visible.value,
+    maxDelta: 50
+  })
+
   const startEngine = () => {
     stopEngine?.()
     stopEngine = null
@@ -159,23 +170,17 @@ export function useGridMotion({ root, plane, settings }: UseGridMotionOptions) {
     const box = layout.value
     if (!host || !surface || !box) return
 
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     const rowEls = Array.from(surface.children) as HTMLElement[]
     const tileEls = rowEls.map(row => Array.from(row.children) as HTMLElement[])
     const spots = tileEls.map(list => new Float32Array(list.length))
     const written = tileEls.map(list => new Float32Array(list.length))
-    let raf = 0
-    let last = performance.now()
-    let visible = true
-    let alive = true
+    visible.value = true
     if (motion.intro >= 1) surface.style.opacity = '1'
 
-    const frame = (now: number) => {
-      raf = 0
-      if (!alive) return
+    onTick = (deltaMs: number) => {
+      const reduce = reduced.value
       const cfg = config.value
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
-      last = now
+      const dt = Math.min(0.05, Math.max(0.001, deltaMs / 1000))
 
       if (motion.intro < 1) {
         motion.intro = Math.min(1, motion.intro + dt / 0.9)
@@ -234,23 +239,17 @@ export function useGridMotion({ root, plane, settings }: UseGridMotionOptions) {
           }
         }
       })
-
-      if (visible) raf = requestAnimationFrame(frame)
     }
 
     const visibility = new IntersectionObserver(entries => {
-      visible = entries.some(entry => entry.isIntersecting)
-      if (visible && !raf) {
-        last = performance.now()
-        raf = requestAnimationFrame(frame)
-      }
+      visible.value = entries.some(entry => entry.isIntersecting)
     })
     visibility.observe(host)
-    raf = requestAnimationFrame(frame)
+    loop.start()
 
     stopEngine = () => {
-      alive = false
-      cancelAnimationFrame(raf)
+      onTick = null
+      loop.stop()
       visibility.disconnect()
     }
   }

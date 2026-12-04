@@ -1,6 +1,7 @@
 // @ts-nocheck
 // PillNav 弹簧指示条引擎 + 折叠 / 菜单逻辑，逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
@@ -61,6 +62,10 @@ export function usePillNav(options: UsePillNavOptions) {
   const opts = () => ({ hoverEffect: hoverEffect(), indicator: indicator(), activeIndex: activeIndex(),
     bounce: clamp(bounce(), 0, 1), stretch: clamp(stretch(), 0, 1) })
 
+  // 帧循环只有一个：start() 每次重建引擎时只换掉逐帧函数，循环本身随组件卸载自动停
+  let onFrame: ((delta: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: delta => onFrame?.(delta) })
+
   function start() {
     teardown?.()
     teardown = null
@@ -89,8 +94,8 @@ export function usePillNav(options: UsePillNavOptions) {
     const rects = [];
     let trackWidth = 0;
     let trackHeight = 0;
-    let raf = 0;
-    let last = 0;
+    // 唤醒后的第一帧按 1/60 秒推进（上游 `last ? … : 1 / 60` 的语义），之后用循环给的 delta
+    let fresh = false;
 
     const measure = () => {
       const track = trackRef.value;
@@ -154,11 +159,10 @@ export function usePillNav(options: UsePillNavOptions) {
       }
     };
 
-    const tick = now => {
-      raf = 0;
+    onFrame = delta => {
       const s = opts();
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
-      last = now;
+      const dt = fresh ? 1 / 60 : Math.min(0.05, delta / 1000);
+      fresh = false;
       const index = glideIndex();
       const target = rects[index];
       const zeta = 1 - 0.55 * s.bounce;
@@ -252,14 +256,14 @@ export function usePillNav(options: UsePillNavOptions) {
       }
 
       render();
-      if (busy) raf = requestAnimationFrame(tick);
+      // 弹簧全部落定就停下，等下一次 wake()
+      if (!busy) loop.stop();
     };
 
     const wake = () => {
-      if (!raf) {
-        last = 0;
-        raf = requestAnimationFrame(tick);
-      }
+      if (loop.isRunning()) return;
+      fresh = true;
+      loop.start();
     };
 
     const engine = {
@@ -339,7 +343,8 @@ export function usePillNav(options: UsePillNavOptions) {
     window.addEventListener('pointercancel', engine.release);
 
     teardown = () => {
-      cancelAnimationFrame(raf);
+      loop.stop();
+      onFrame = null;
       window.clearTimeout(timer);
       resizeObserver.disconnect();
       window.removeEventListener('pointerup', engine.release);

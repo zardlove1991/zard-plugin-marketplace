@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useAnimatedIcon } from '../composables/useAnimatedIcon'
 import type { AnimatedIconInteraction } from '../lottie/player'
 import './AnimatedIcon.css'

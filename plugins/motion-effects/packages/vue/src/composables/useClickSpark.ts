@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from './usePrefersReducedMotion'
+import { useRafLoop } from './useRafLoop'
 import { onBeforeUnmount, onMounted } from 'vue'
 import type { Ref } from 'vue'
 
@@ -165,7 +166,6 @@ function channels(ctx: CanvasRenderingContext2D, color: string) {
  * 每次点击按需建一张 canvas，画完即从 DOM 移除。
  */
 export function useClickSpark({ root, layer, getSettings }: ClickSparkOptions) {
-  let raf = 0
   let reduced = false
   let lastPress = { time: -1e9, x: 0, y: 0 }
   const bursts: Burst[] = []
@@ -323,25 +323,26 @@ export function useClickSpark({ root, layer, getSettings }: ClickSparkOptions) {
 
   // 帧时间统一取 performance.now()：上游用的是 rAF 回调的时间戳，
   // 在 jsdom 等测试环境里两者不同源，会算出负的 elapsed
-  const frame = () => {
-    raf = 0
-    const now = performance.now()
-    for (const burst of [...bursts]) {
-      const elapsed = now - burst.start
-      const ctx = burst.ctx
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(0, 0, burst.canvas.width, burst.canvas.height)
-      ctx.setTransform(burst.ratio, 0, 0, burst.ratio, -burst.left * burst.ratio, -burst.top * burst.ratio)
-      let alive = false
-      if (burst.settings.ring && drawRing(ctx, burst, elapsed)) alive = true
-      for (const spark of burst.sparks) {
-        if (drawSpark(ctx, burst, spark, elapsed)) alive = true
+  const loop = useRafLoop({
+    onFrame: () => {
+      const now = performance.now()
+      for (const burst of [...bursts]) {
+        const elapsed = now - burst.start
+        const ctx = burst.ctx
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.clearRect(0, 0, burst.canvas.width, burst.canvas.height)
+        ctx.setTransform(burst.ratio, 0, 0, burst.ratio, -burst.left * burst.ratio, -burst.top * burst.ratio)
+        let alive = false
+        if (burst.settings.ring && drawRing(ctx, burst, elapsed)) alive = true
+        for (const spark of burst.sparks) {
+          if (drawSpark(ctx, burst, spark, elapsed)) alive = true
+        }
+        ctx.globalAlpha = 1
+        if (!alive) remove(burst)
       }
-      ctx.globalAlpha = 1
-      if (!alive) remove(burst)
+      if (!bursts.length) loop.stop()
     }
-    if (bursts.length) raf = requestAnimationFrame(frame)
-  }
+  })
 
   const spawn = (clientX: number, clientY: number) => {
     const s = settings()
@@ -428,7 +429,7 @@ export function useClickSpark({ root, layer, getSettings }: ClickSparkOptions) {
       top: box.top
     })
     while (bursts.length > MAX_BURSTS) remove(bursts[0])
-    if (!raf) raf = requestAnimationFrame(frame)
+    loop.start()
   }
 
   const onPointerDown = (event: PointerEvent) => {
@@ -472,7 +473,7 @@ export function useClickSpark({ root, layer, getSettings }: ClickSparkOptions) {
   })
 
   onBeforeUnmount(() => {
-    cancelAnimationFrame(raf)
+    loop.stop()
     root.value?.removeEventListener('pointerdown', onPointerDown)
     root.value?.removeEventListener('click', onClick)
     for (const burst of [...bursts]) remove(burst)

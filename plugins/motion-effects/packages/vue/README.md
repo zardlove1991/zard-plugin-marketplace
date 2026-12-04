@@ -49,29 +49,58 @@
 发布产物是编译好的 ESM + 类型声明，不需要消费方编译 `.vue` 源码。需要 Vue ≥ 3.5（用到了 `useTemplateRef` / `useId`）。
 
 ```bash
-npm install @motion-effects/vue motion-v @vueuse/core @hugeicons/vue @hugeicons/core-free-icons @lucide/vue
-# 用到 Lanyard / PaperCrumple 时再装 three；用到 GlassyDashboard 时再装 gsap 与字体
-npm install three gsap @fontsource-variable/manrope
+npm install @motion-effects/vue
 ```
 
-`three` / `gsap` / 字体是可选 peer 依赖，不随包安装；`motion-v` 与图标是常规依赖。组件不再直接 import 字体 CSS，SSR 下不会因 `.css` 导入报错。样式不随 JS 自动注入，需要引入一次：
+`vue`（≥3.5）与 `@vueuse/core` 是必需 peer。其余重型依赖都是**可选 peer，不随包安装**——只装你要用的组件需要的那几个：
+
+| 可选 peer | 需要它的组件 / 入口 |
+|---|---|
+| `motion-v` | `AIPromptBox`、`FlipCard`、`RubberSegment`、`Stack`、`SwipeRow` |
+| `@lucide/vue` | `AIPromptBox`、`GlassyDashboard`、`@motion-effects/vue/icons` 的 `lucide` 命名空间 |
+| `@hugeicons/vue` + `@hugeicons/core-free-icons` | `AnimatedList`、`MagicBento`、`ReflectiveCard`、`Stepper`、`SwipeRow`、`icons` 的 `hugeicons` 命名空间 |
+| `three` | `Lanyard`、`PaperCrumple` |
+| `gsap` | `GlassyDashboard` |
+| `@fontsource-variable/manrope` | `GlassyDashboard` 的视觉字体（由消费方自行引入） |
+
+```bash
+# 例：只用 SwipeRow（motion-v + Hugeicons）与 Lanyard（three）
+npm install motion-v @hugeicons/vue @hugeicons/core-free-icons three
+```
+
+**两种引入方式，按需选择：**
+
+- **按组件子路径引入（推荐，最轻）**：只拉该组件自己的依赖。零可选依赖的组件（如 `HoldButton`、`SpotlightCard`、`AnimatedIcon`）只装核心包即可构建。
+- **从主入口 `@motion-effects/vue` 引入**：主入口会 eagerly 导出全部组件，因此**需要装齐上表所有可选 peer**，否则构建会因缺失 peer 报错。只想用少数组件时请走子路径。
+
+组件不直接 import 字体 CSS，SSR 下不会因 `.css` 导入报错。样式不随 JS 自动注入，需要引入一次：
 
 ```ts
 import '@motion-effects/vue/style.css'   // 全量样式，约 138 KB
+// 或按组件只引入对应样式（配合子路径引入）：
+import '@motion-effects/vue/components/HoldButton.css'
 ```
 
-（`dist/` 下另有 35 个逐组件 CSS，但还没在 `exports` 里开放子路径，暂时请用全量 `style.css`；按需加载待后续版本。）
-
-支持按组件子路径引入，便于 tree-shaking：
+按组件子路径引入（**默认导出**，便于 tree-shaking）：
 
 ```ts
-import { HoldButton } from '@motion-effects/vue/components/HoldButton'
+import HoldButton from '@motion-effects/vue/components/HoldButton'
+import '@motion-effects/vue/components/HoldButton.css'
 import { AnimatedIcon } from '@motion-effects/vue/icons'
 import {
   prefersReducedMotion,
   usePrefersReducedMotion,
   useRafLoop
 } from '@motion-effects/vue'
+```
+
+也可以用 `unplugin-vue-components` 自动按需引入（解析器默认按组件附带对应 CSS）：
+
+```ts
+import Components from 'unplugin-vue-components/vite'
+import { MotionEffectsResolver } from '@motion-effects/vue/resolver'
+
+// vite.config.ts → plugins: [Components({ resolvers: [MotionEffectsResolver()] })]
 ```
 
 `prefersReducedMotion()` 是一次性读取，`usePrefersReducedMotion()` 会随系统偏好变化并自动取消订阅，`useRafLoop()` 统一处理 delta 截断、门控与卸载清理。
@@ -110,12 +139,13 @@ const actions: SwipeAction[] = [
 <ScrollLockedVideoHero video-src="/hero.mp4" title="THE CITY OPENS" :scrub-distance="3200" />
 ```
 
-`PeakChart` 不传 `data` 时按当前周期使用内置演示数据（随包导出 `PEAK_CHART_SERIES` / `MONTH_DATA`）；传 `v-model:period` 即受控，在父级换 `data` 即可让曲线 morph：
+`PeakChart` 不传 `data` 时按当前周期使用内置演示数据（`PEAK_CHART_SERIES` / `MONTH_DATA`，从 `@motion-effects/vue/presets` 导出）；传 `v-model:period` 即受控，在父级换 `data` 即可让曲线 morph：
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { PeakChart, PEAK_CHART_SERIES } from '@motion-effects/vue'
+import { PeakChart } from '@motion-effects/vue'
+import { PEAK_CHART_SERIES } from '@motion-effects/vue/presets'
 
 const period = ref('Monthly')
 </script>
@@ -136,7 +166,8 @@ const period = ref('Monthly')
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { LiquidNavbar, NimbusIcons } from '@motion-effects/vue'
+import { LiquidNavbar } from '@motion-effects/vue'
+import { NimbusIcons } from '@motion-effects/vue/presets'
 import type { LiquidNavItem } from '@motion-effects/vue'
 
 const active = ref(0)
@@ -355,7 +386,7 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 
 ### TerminalReplay
 
-- props：`script`（`TerminalStep[]`，默认是随包导出的 `PROJECT_SETUP_SCRIPT`）、`title`、`prompt`、`directory`、`chrome`（`window` / `minimal` / `none`）、`frame`（`solid` / `inset`）、`dots`（`mono` / `color`）、`theme`（`auto` / `light` / `dark`）、`accentColor`、`windowColor`、`textColor`、`fontFamily`、`fontSize`、`lineHeight`、`height`、`radius`、`typingSpeed`、`variance`、`lineDelay`、`startDelay`、`hold`、`loop`、`autoplay`、`cursor`、`copyable`、`interactive`
+- props：`script`（`TerminalStep[]`，默认是 `PROJECT_SETUP_SCRIPT`，从 `@motion-effects/vue/presets` 导出）、`title`、`prompt`、`directory`、`chrome`（`window` / `minimal` / `none`）、`frame`（`solid` / `inset`）、`dots`（`mono` / `color`）、`theme`（`auto` / `light` / `dark`）、`accentColor`、`windowColor`、`textColor`、`fontFamily`、`fontSize`、`lineHeight`、`height`、`radius`、`typingSpeed`、`variance`、`lineDelay`、`startDelay`、`hold`、`loop`、`autoplay`、`cursor`、`copyable`、`interactive`
 - emits：`complete`
 - 通过 ref 暴露 `play()`，用于从头重播
 - 挂载即开始播放；`autoplay` 只决定离开视口时是否暂停。点击或按回车 / 空格：播放中跳过当前步骤，播完后重播
@@ -409,7 +440,7 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 - `compact` 是三态：不传时 520px 以下自动收成纯图标，`true` / `false` 强制开或关
 - `tone` 是水的色调：亮背景用 `light`，深色背景用 `dark`
 - `sound` 打开时点击有一声合成的"叮"，不加载音频文件；浏览器要等用户手势之后才出声
-- 随包导出内置图标 `NimbusIcons`（`home` / `globe` / `plane` / `drop` / `user`）和默认条目 `LIQUID_NAVBAR_ITEMS`
+- 内置图标 `NimbusIcons`（`home` / `globe` / `plane` / `drop` / `user`）和默认条目 `LIQUID_NAVBAR_ITEMS` 从 `@motion-effects/vue/presets` 导出
 - 根类名前缀 `.nimbus-nav`；水体是 WebGL（1）着色器，拿不到上下文时自动退回 CSS 水滴，不用写第二套
 
 ### GlassSurface
@@ -424,7 +455,7 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 ### AnimatedList
 
 - props：`items`（`AnimatedListItem[]`，默认 15 项内置文件列表）、`initialSelectedIndex`（`-1`）、`selectOnHover`（`true`）、`enableArrowNavigation`（`true`）、`loop`（`false`）、`animation`（`pop` / `slide` / `fade` / `none`）、`animateOnce`、`stagger`（`0.05`）、`showGradients`、`fadeSize`（`56`）、`displayScrollbar`、`frame`、`theme`（`dark` / `light`）、`accentColor`、`radius`、`gap`、`width`、`maxHeight`、`className`、`itemClassName`、`style`
-- `AnimatedListItem`：`string` 或 `{ id?, icon?, image?, title, description?, meta? }`；`icon` 传 Vue 组件（默认项图标随包导出 `ANIMATED_LIST_ITEMS` / `ANIMATED_LIST_ICONS`）
+- `AnimatedListItem`：`string` 或 `{ id?, icon?, image?, title, description?, meta? }`；`icon` 传 Vue 组件（默认项图标 `ANIMATED_LIST_ITEMS` / `ANIMATED_LIST_ICONS` 从 `@motion-effects/vue/presets` 导出）
 - 插槽：`#item`（作用域参数 `{ item, index, selected }`）替代 React 的 `renderItem`；不传时用内置的 lead / title / description / meta 结构
 - emits：`select`（`[item, index]`），点击条目或聚焦列表后按 Enter 触发
 - 键盘：↑ / ↓ / Home / End 切换选中项并滚动到可见处，Enter 确认；`loop` 打开时首尾循环
@@ -527,7 +558,7 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 ### GlassIconReveal / GlassReveal21st
 
 - `GlassIconReveal` props：`logo`（SVG 标记或图片 URL）、`look`（`light` / `dark`）、`background`、`logoColor`、`plateColor`、`iconPlate`、`keepPlate`、`originalColors`、`tileSize`、`logoScale`、`finalScale`、`logoOffset`、`loop`、`hold`、`speed`、`time`（冻结到指定秒数）、`tuning`（玻璃 / 动效微调）、`label`、`className`、`style`
-- `GlassReveal21st` 是内置 21st 标记 + 预设参数的便捷封装（随包导出 `MARK_21ST`），其余 props 与 `GlassIconReveal` 一致
+- `GlassReveal21st` 是内置 21st 标记 + 预设参数的便捷封装（`MARK_21ST` 从 `@motion-effects/vue/presets` 导出），其余 props 与 `GlassIconReveal` 一致
 - emits：`click`（点击时重播动画）
 - WebGL2 SDF：从 logo 的 alpha 通道生成有向距离场，再按弹簧时间线做玻璃抬起、边缘色散、滑出与循环模糊；无 WebGL2 时显示带 `mask-image` 的静态 logo
 - 根类名前缀 `.lgr-root`
@@ -535,7 +566,7 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 ### AIPromptBox
 
 - props：`modelValue`（`v-model` 文本）、`mode`（`v-model:mode`，`search` / `think` / `canvas` / `null`）、`isLoading`、`placeholder`、`maxHeight`（`240`）、`disabled`、`accept`（`image/*`）、`maxFileSize`（`10MB`）、`showUpload`、`showVoice`、`showToggles`、`visualizerBars`（`32`）、`labels`（`Partial<AIPromptBoxLabels>`）
-- 常量随包导出：`AI_PROMPT_BOX_LABELS`（`DEFAULT_LABELS`）、`AI_PROMPT_BOX_MAX_FILE_SIZE`
+- 常量从 `@motion-effects/vue/presets` 导出：`AI_PROMPT_BOX_LABELS`（`DEFAULT_LABELS`）、`AI_PROMPT_BOX_MAX_FILE_SIZE`
 - emits：`send`（`[message, files]`）、`stop`、`files-change`、`file-error`（`[reason, file]`）、`recording-start`、`recording-stop`（`[duration]`）、`mode-change`（`[mode]`）
 - 通过 ref 暴露 `focus()` / `submit()` / `clear()`
 - 三种模式互斥；选中后消息自动加 `[Search: …]` / `[Think: …]` / `[Canvas: …]` 前缀。Enter 发送、Shift+Enter / 输入法组字不发送
@@ -676,7 +707,7 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 - `Stepper` 的 `children` + `<Step>` 子组件换成 `steps` 数组 + `#step` 作用域插槽，`Step` 的 `icon` 从 React 节点换成 Vue 组件；`onStepChange` / `onFinalStepCompleted` 换成 `step-change` / `final-step-completed` 事件，步序走 `v-model:step`。React 原件的滑块位置监听轨道尺寸（改内容高度不会打断滑动动画），Vue 实装沿用同一策略。三个按钮的默认文案已中文化（`上一步` / `下一步` / `完成`），React 原件保留上游的 `Back` / `Continue` / `Complete`；需要英文时显式传 `back-button-text` 等 props。
 - `CircularGallery` 没有 `className` / `style` prop（`class` / `style` 自动透传），`onItemClick` / `onActiveChange` 换成 `item-click` / `active-change` 事件；常量 / 着色器 / 字体解析放进 `circularGalleryCore.ts`，引擎在 `useCircularGallery.ts`，逐帧状态不进响应式。字体解析改到挂载后进行（上游在 effect 里做，SSR 下不安全）；`Escape` 由组件内的隐藏按钮列表与容器 `keydown` 共同处理，与上游一致。`items` 变化时纹理按图片地址增量回收。
 - `Stack` 的 `cards` 从 React 节点数组换成 `{ image, alt, title }` 数组 + `#card` 作用域插槽；`onChange` 换成 `change` 事件；常量 / 弹簧参数搬到 `stackCore.ts`，引擎在 `useStack.ts`，用 motion-v 的 `animate()` + `MotionValue` 驱动，逐帧状态不进响应式。`fan` 排布以右下角为原点旋转，容器裁剪溢出会把后面的卡片切掉（上游 `.stack` 本身没有 overflow，这里保持一致，交给使用方留出空间）。
-- `GlassIconReveal` / `GlassReveal21st` 的 SDF / 着色器 / 时间曲线逐段搬到 `liquidGlassRevealEngine.ts`（`// @ts-nocheck` 保留原数值逻辑），生命周期在 `useLiquidGlassReveal.ts`；`cn()` 换成 Vue 的 class 数组，`onClick` 换成 `click` 事件。内置 21st 标记随包导出 `MARK_21ST`。
+- `GlassIconReveal` / `GlassReveal21st` 的 SDF / 着色器 / 时间曲线逐段搬到 `liquidGlassRevealEngine.ts`（`// @ts-nocheck` 保留原数值逻辑），生命周期在 `useLiquidGlassReveal.ts`；`cn()` 换成 Vue 的 class 数组，`onClick` 换成 `click` 事件。内置 21st 标记 `MARK_21ST` 从 `@motion-effects/vue/presets` 导出。
 - `GhostFibers` 没有 `className` prop（`class` / `style` 自动透传），无事件；常量 / 着色器 / 矩阵工具搬到 `ghostFibersCore.ts`，引擎在 `useGhostFibers.ts`，逐帧状态不进响应式；无 WebGL2 时根节点标 `data-status="error"`，不白屏；`prefers-reduced-motion` 下不播入场、也不跟随鼠标。
 
 ## 测试

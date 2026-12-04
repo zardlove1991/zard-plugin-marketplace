@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { GlassIconReveal } from '@motion-effects/vue'
-import { MARK_21ST } from '@motion-effects/vue'
+import { MARK_21ST } from '@motion-effects/vue/presets'
 import { pick, useValues } from '../composables/useValues'
 
 const values = useValues()

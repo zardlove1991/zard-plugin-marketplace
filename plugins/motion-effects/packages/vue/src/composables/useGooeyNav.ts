@@ -3,13 +3,15 @@ import { prefersReducedMotion } from './usePrefersReducedMotion'
 /**
  * GooeyNav 的引擎：胶囊的弹簧形变、液滴的分裂 / 飞行 / 吸收，以及渲染。
  *
- * 逐段照搬 React 原件：同一份 SDF 公式、同一组常量、同一套帧循环。
+ * 逐段照搬 React 原件：同一份 SDF 公式、同一组常量、同一套逐帧逻辑。
  * 差别只有两处：
- * 1) 帧时间统一取 performance.now()：上游用 rAF 回调的时间戳，
- *    在 jsdom 等两者不同源的环境里会算出负的 dt，动画不会动
+ * 1) 帧步长与绝对时间都取 performance.now()（自己维护 last）：上游直接用 rAF 回调的
+ *    时间戳，在 jsdom 等两者不同源的环境里会算出负的 dt，动画不会动。共享帧循环只负责
+ *    排程 / 门控 / 卸载清理，步长仍由本引擎按旧公式自算，保证逐帧数值与迁移前一致。
  * 2) 参数从 props 取值器读，不再依赖 React 的 settingsRef
  */
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import {
   MARGIN,
   MAX_DROPS,
@@ -89,6 +91,11 @@ export function useGooeyNav(options: UseGooeyNavOptions) {
   let engine: { go: (index: number, animate?: boolean) => void; refresh: () => void } | null = null
   let teardown: (() => void) | null = null
 
+  // 帧循环只有一个：start() 每次重建引擎时只换掉逐帧函数，循环本身随组件卸载自动停。
+  // 步长不用内核的 delta，而由引擎自己的 last + performance.now() 按旧公式算（见文件头差别 1）。
+  let onFrame: (() => void) | null = null
+  const loop = useRafLoop({ onFrame: () => onFrame?.(), maxDelta: 50 })
+
   const start = () => {
     teardown?.()
     teardown = null
@@ -116,7 +123,6 @@ export function useGooeyNav(options: UseGooeyNavOptions) {
     const dropData = new Float32Array(MAX_DROPS * 4)
     const tailData = new Float32Array(MAX_DROPS * 2)
     const tintData = new Float32Array(MAX_DROPS * 3)
-    let raf = 0
     let last = 0
     let disposed = false
 
@@ -388,9 +394,9 @@ export function useGooeyNav(options: UseGooeyNavOptions) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
 
-    const frame = () => {
-      raf = 0
+    onFrame = () => {
       const s = settings()
+      // 步长与绝对时间都取 performance.now()，last 由本引擎维护，公式与迁移前逐字一致
       const now = performance.now()
       const dt = Math.min(0.05, (now - last) / 1000 || 0)
       last = now
@@ -475,20 +481,21 @@ export function useGooeyNav(options: UseGooeyNavOptions) {
       const hovering =
         Math.abs(hoverGoal - hover.alpha) > 0.003 ||
         (hoverRect && Math.abs(hoverRect.x + hoverRect.w / 2 - hover.x) + Math.abs(hoverRect.w - hover.w) > 0.1)
-      if (!resting || hovering) raf = requestAnimationFrame(frame)
-      else {
-        host.mass = 1
-        host.scale = 1
-        host.velocity = 0
-        hover.alpha = hoverGoal
-        render()
-      }
+      if (!resting || hovering) return
+      // 落定了：钉死终态，循环停下，等下一次 wake()
+      host.mass = 1
+      host.scale = 1
+      host.velocity = 0
+      hover.alpha = hoverGoal
+      render()
+      loop.stop()
     }
 
     const wake = () => {
-      if (raf || disposed) return
+      // 对应旧代码的 `if (raf || disposed) return`：已有排队中的帧就不重复唤醒、不重置 last
+      if (disposed || loop.isRunning()) return
       last = performance.now()
-      raf = requestAnimationFrame(frame)
+      loop.start()
     }
 
     const settle = index => {
@@ -577,7 +584,8 @@ export function useGooeyNav(options: UseGooeyNavOptions) {
 
     teardown = () => {
       disposed = true
-      cancelAnimationFrame(raf)
+      loop.stop()
+      onFrame = null
       resizeObserver.disconnect()
       list.removeEventListener('pointerover', onOver)
       list.removeEventListener('pointerleave', onLeave)

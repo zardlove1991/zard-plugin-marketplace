@@ -38,6 +38,8 @@ const entries = {
   index: path.join(srcDir, 'index.ts'),
   icons: path.join(srcDir, 'icons', 'index.ts'),
   lottie: path.join(srcDir, 'lottie', 'index.ts'),
+  presets: path.join(srcDir, 'presets.ts'),
+  resolver: path.join(srcDir, 'resolver.ts'),
   ...Object.fromEntries(
     componentFiles.map(name => [`components/${name}`, path.join(srcDir, 'components', `${name}.vue`)])
   )
@@ -114,9 +116,10 @@ if (!componentCss.length) {
   process.exit(1)
 }
 
-/* ---------- 5. exports 映射 ---------- */
+/* ---------- 5. exports 校验（仅 --sync-pkg 时写回 package.json） ---------- */
 
-console.log('[build] 3/3 更新 package.json 的 exports…')
+const syncPkg = process.argv.includes('--sync-pkg')
+console.log(syncPkg ? '[build] 3/3 同步 package.json 的 exports…' : '[build] 3/3 校验 package.json 的 exports…')
 
 const exportsMap = {
   '.': {
@@ -131,6 +134,15 @@ const exportsMap = {
     types: './dist/types/lottie/index.d.ts',
     import: './dist/lottie.js'
   },
+  './presets': {
+    types: './dist/types/presets.d.ts',
+    import: './dist/presets.js'
+  },
+  './resolver': {
+    types: './dist/types/resolver.d.ts',
+    import: './dist/resolver.js'
+  },
+  './components/*.css': './dist/*.css',
   './components/*': {
     types: './dist/types/components/*.vue.d.ts',
     import: './dist/components/*.js'
@@ -139,15 +151,29 @@ const exportsMap = {
   './package.json': './package.json'
 }
 
-// 重新读一次：构建期间如果 package.json 被别的任务改过（如补脚本），不要用启动时的旧快照覆盖它
+const expectedSideEffects = ['**/*.css']
+const expectedFiles = ['dist', 'README.md']
+
 const currentPkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'))
-const next = {
-  ...currentPkg,
-  exports: exportsMap,
-  sideEffects: ['**/*.css'],
-  files: ['dist', 'README.md']
+const exportsMismatch =
+  JSON.stringify(currentPkg.exports) !== JSON.stringify(exportsMap) ||
+  JSON.stringify(currentPkg.sideEffects) !== JSON.stringify(expectedSideEffects) ||
+  JSON.stringify(currentPkg.files) !== JSON.stringify(expectedFiles)
+
+if (exportsMismatch) {
+  if (syncPkg) {
+    const next = {
+      ...currentPkg,
+      exports: exportsMap,
+      sideEffects: expectedSideEffects,
+      files: expectedFiles
+    }
+    fs.writeFileSync(pkgFile, `${JSON.stringify(next, null, 2)}\n`)
+  } else {
+    console.error('[build] ✗ package.json 的 exports/sideEffects/files 与构建产物不一致，请运行 `node scripts/build.mjs --sync-pkg` 同步')
+    process.exit(1)
+  }
 }
-fs.writeFileSync(pkgFile, `${JSON.stringify(next, null, 2)}\n`)
 
 /* ---------- 6. 自检 ---------- */
 
@@ -156,8 +182,12 @@ for (const file of [
   'dist/index.js',
   'dist/icons.js',
   'dist/lottie.js',
+  'dist/presets.js',
+  'dist/resolver.js',
   'dist/style.css',
-  'dist/types/index.d.ts'
+  'dist/types/index.d.ts',
+  'dist/types/presets.d.ts',
+  'dist/types/resolver.d.ts'
 ]) {
   if (!fs.existsSync(path.join(pkgRoot, file))) missing.push(file)
 }

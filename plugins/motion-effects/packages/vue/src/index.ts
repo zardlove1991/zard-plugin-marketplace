@@ -1,41 +1,141 @@
-export { default as HoldButton } from './components/HoldButton.vue'
-export { default as SpecularButton } from './components/SpecularButton.vue'
-export { default as SwipeRow } from './components/SwipeRow.vue'
-export { default as ScrollLockedVideoHero } from './components/ScrollLockedVideoHero.vue'
-export { default as TerminalReplay } from './components/TerminalReplay.vue'
-export { default as PeakChart } from './components/PeakChart.vue'
-export { default as GlassyDashboard } from './components/GlassyDashboard.vue'
-export { default as SplashCursor } from './components/SplashCursor.vue'
-export { default as Shredder } from './components/Shredder.vue'
-export { default as SpotlightCard } from './components/SpotlightCard.vue'
-export { default as LiquidNavbar } from './components/LiquidNavbar.vue'
-export { LIQUID_NAVBAR_ITEMS, NimbusIcons } from './components/liquidNavbarIcons'
-export { default as GlassSurface } from './components/GlassSurface.vue'
-export { default as AnimatedList } from './components/AnimatedList.vue'
-export { default as FlipCard } from './components/FlipCard.vue'
-export { default as GhostCursor } from './components/GhostCursor.vue'
-export { default as GridMotion } from './components/GridMotion.vue'
-export { default as RubberSegment } from './components/RubberSegment.vue'
-export { default as TiltedCard } from './components/TiltedCard.vue'
-export { default as TiltedCardLayer } from './components/TiltedCardLayer.vue'
-export { default as Signature } from './components/Signature.vue'
-export { default as PaperCrumple } from './components/PaperCrumple.vue'
-export { default as ReflectiveCard } from './components/ReflectiveCard.vue'
-export { default as PillNav } from './components/PillNav.vue'
-export { default as MagicBento } from './components/MagicBento.vue'
-export { default as GlassFolder } from './components/GlassFolder.vue'
-export { default as GlassIconReveal } from './components/GlassIconReveal.vue'
-export { default as GlassReveal21st } from './components/GlassReveal21st.vue'
-export { default as AIPromptBox } from './components/AIPromptBox.vue'
-export { default as Stepper } from './components/Stepper.vue'
-export { default as ClickSpark } from './components/ClickSpark.vue'
-export { default as GooeyNav } from './components/GooeyNav.vue'
-export { default as Dock } from './components/Dock.vue'
-export { default as DockMenu } from './components/DockMenu.vue'
-export { default as Lanyard } from './components/Lanyard.vue'
-export { default as CircularGallery } from './components/CircularGallery.vue'
-export { default as Stack } from './components/Stack.vue'
-export { default as GhostFibers } from './components/GhostFibers.vue'
+import type { App, Component, Plugin } from 'vue'
+import HoldButton from './components/HoldButton.vue'
+import SpecularButton from './components/SpecularButton.vue'
+import SwipeRow from './components/SwipeRow.vue'
+import ScrollLockedVideoHero from './components/ScrollLockedVideoHero.vue'
+import TerminalReplay from './components/TerminalReplay.vue'
+import PeakChart from './components/PeakChart.vue'
+import GlassyDashboard from './components/GlassyDashboard.vue'
+import SplashCursor from './components/SplashCursor.vue'
+import Shredder from './components/Shredder.vue'
+import SpotlightCard from './components/SpotlightCard.vue'
+import LiquidNavbar from './components/LiquidNavbar.vue'
+import GlassSurface from './components/GlassSurface.vue'
+import AnimatedList from './components/AnimatedList.vue'
+import FlipCard from './components/FlipCard.vue'
+import GhostCursor from './components/GhostCursor.vue'
+import GridMotion from './components/GridMotion.vue'
+import RubberSegment from './components/RubberSegment.vue'
+import TiltedCard from './components/TiltedCard.vue'
+import TiltedCardLayer from './components/TiltedCardLayer.vue'
+import Signature from './components/Signature.vue'
+import PaperCrumple from './components/PaperCrumple.vue'
+import ReflectiveCard from './components/ReflectiveCard.vue'
+import PillNav from './components/PillNav.vue'
+import MagicBento from './components/MagicBento.vue'
+import GlassFolder from './components/GlassFolder.vue'
+import GlassIconReveal from './components/GlassIconReveal.vue'
+import GlassReveal21st from './components/GlassReveal21st.vue'
+import AIPromptBox from './components/AIPromptBox.vue'
+import Stepper from './components/Stepper.vue'
+import ClickSpark from './components/ClickSpark.vue'
+import GooeyNav from './components/GooeyNav.vue'
+import Dock from './components/Dock.vue'
+import DockMenu from './components/DockMenu.vue'
+import Lanyard from './components/Lanyard.vue'
+import CircularGallery from './components/CircularGallery.vue'
+import Stack from './components/Stack.vue'
+import GhostFibers from './components/GhostFibers.vue'
+import AnimatedIcon from './components/AnimatedIcon.vue'
+
+export {
+  HoldButton,
+  SpecularButton,
+  SwipeRow,
+  ScrollLockedVideoHero,
+  TerminalReplay,
+  PeakChart,
+  GlassyDashboard,
+  SplashCursor,
+  Shredder,
+  SpotlightCard,
+  LiquidNavbar,
+  GlassSurface,
+  AnimatedList,
+  FlipCard,
+  GhostCursor,
+  GridMotion,
+  RubberSegment,
+  TiltedCard,
+  TiltedCardLayer,
+  Signature,
+  PaperCrumple,
+  ReflectiveCard,
+  PillNav,
+  MagicBento,
+  GlassFolder,
+  GlassIconReveal,
+  GlassReveal21st,
+  AIPromptBox,
+  Stepper,
+  ClickSpark,
+  GooeyNav,
+  Dock,
+  DockMenu,
+  Lanyard,
+  CircularGallery,
+  Stack,
+  GhostFibers,
+  AnimatedIcon
+}
+
+export interface MotionEffectsPluginOptions {
+  /** 可选组件名前缀，例如 'Me' 时注册为 MeHoldButton */
+  prefix?: string
+}
+
+const ALL_COMPONENTS: Record<string, Component> = {
+  HoldButton,
+  SpecularButton,
+  SwipeRow,
+  ScrollLockedVideoHero,
+  TerminalReplay,
+  PeakChart,
+  GlassyDashboard,
+  SplashCursor,
+  Shredder,
+  SpotlightCard,
+  LiquidNavbar,
+  GlassSurface,
+  AnimatedList,
+  FlipCard,
+  GhostCursor,
+  GridMotion,
+  RubberSegment,
+  TiltedCard,
+  TiltedCardLayer,
+  Signature,
+  PaperCrumple,
+  ReflectiveCard,
+  PillNav,
+  MagicBento,
+  GlassFolder,
+  GlassIconReveal,
+  GlassReveal21st,
+  AIPromptBox,
+  Stepper,
+  ClickSpark,
+  GooeyNav,
+  Dock,
+  DockMenu,
+  Lanyard,
+  CircularGallery,
+  Stack,
+  GhostFibers,
+  AnimatedIcon
+}
+
+export const MotionEffectsPlugin: Plugin<[MotionEffectsPluginOptions?]> = {
+  install(app: App, options: MotionEffectsPluginOptions = {}) {
+    const prefix = options.prefix ?? ''
+    for (const [name, component] of Object.entries(ALL_COMPONENTS)) {
+      app.component(`${prefix}${name}`, component)
+    }
+  }
+}
+
+export default MotionEffectsPlugin
+
 export type {
   CircularGalleryItem,
   CircularGallerySettings
@@ -62,12 +162,6 @@ export type {
   LanyardOrientation,
   LanyardSettings
 } from './composables/lanyardPhysics'
-export { MARK_21ST } from './composables/liquidGlassMark'
-export { ANIMATED_LIST_ITEMS, ANIMATED_LIST_ICONS } from './components/animatedListIcons'
-export {
-  DEFAULT_LABELS as AI_PROMPT_BOX_LABELS,
-  DEFAULT_MAX_FILE_SIZE as AI_PROMPT_BOX_MAX_FILE_SIZE
-} from './composables/useAIPromptBox'
 
 export type {
   AnimatedListAnimation,
@@ -153,17 +247,7 @@ export type {
   SpotlightCardSettings as SpotlightCardProps,
   UseSpotlightCardOptions
 } from './composables/useSpotlightCard'
-export {
-  SPOTLIGHT_NOISE as SPOTLIGHT_CARD_NOISE,
-  SPOTLIGHT_THEMES as SPOTLIGHT_CARD_THEMES
-} from './composables/useSpotlightCard'
-export { PROJECT_SETUP_SCRIPT } from './composables/useTerminalReplay'
-export { PEAK_CHART_SERIES, MONTH_DATA } from './composables/usePeakChart'
 export type { PeakChartSeries } from './composables/usePeakChart'
-export {
-  periods as GLASSY_DASHBOARD_PERIODS,
-  analytics as GLASSY_DASHBOARD_ANALYTICS
-} from './composables/useGlassyDashboard'
 export type {
   BackgroundCredit as GlassyDashboardCredit,
   Period as GlassyDashboardPeriod,
@@ -175,7 +259,6 @@ export type {
   TerminalLine,
   TerminalActive
 } from './composables/useTerminalReplay'
-export { default as AnimatedIcon } from './components/AnimatedIcon.vue'
 export {
   loadAnimatedIcon,
   loadAnimatedIconCatalog
@@ -195,5 +278,7 @@ export {
   prefersReducedMotion,
   usePrefersReducedMotion
 } from './composables/usePrefersReducedMotion'
+export { createRafLoop } from './composables/rafLoop'
+export type { RafLoop } from './composables/rafLoop'
 export { useRafLoop } from './composables/useRafLoop'
 export type { RafLoopOptions } from './composables/useRafLoop'

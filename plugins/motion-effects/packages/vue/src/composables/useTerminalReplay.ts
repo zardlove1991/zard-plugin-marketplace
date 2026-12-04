@@ -32,23 +32,22 @@ const TAG_PATTERN = /\[(success|error|warning|info|accent|muted|dim|bold)\]([\s\
 /** 把 `[tag]文字[/tag]` 渲染成带颜色的 span，其余部分保持纯文本节点（不经过 innerHTML） */
 function inline(text: string, accent: string): (VNode | string)[] {
   const out: (VNode | string)[] = []
-  TAG_PATTERN.lastIndex = 0
   let last = 0
-  let match: RegExpExecArray | null
-  while ((match = TAG_PATTERN.exec(text)) !== null) {
-    if (match.index > last) out.push(text.slice(last, match.index))
+  for (const match of text.matchAll(TAG_PATTERN)) {
+    const index = match.index ?? 0
+    if (index > last) out.push(text.slice(last, index))
     const key = match[1]!
     out.push(
       h(
         'span',
         {
-          key: match.index,
+          key: index,
           style: { color: key === 'accent' ? accent : TAG_COLORS[key], fontWeight: key === 'bold' ? 700 : undefined }
         },
         match[2]!
       )
     )
-    last = match.index + match[0].length
+    last = index + match[0].length
   }
   if (last < text.length) out.push(text.slice(last))
   return out

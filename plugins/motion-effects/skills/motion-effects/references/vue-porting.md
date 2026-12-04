@@ -8,7 +8,7 @@
 
 | 路径 | 何时用 | 做法 |
 |---|---|---|
-| **0. 直接用发布包（默认）** | Vue 3 / Nuxt，该特效在 catalog 里已标注 Vue 已实装 | `pnpm add @motion-effects/vue` + `import '@motion-effects/vue/style.css'`，从根入口或 `@motion-effects/vue/components/<Name>` 引入。**不要**为了用它复制源码；详细用法见 `../../packages/vue/README.md` |
+| **0. 直接用发布包（默认）** | Vue 3 / Nuxt，该特效在 catalog 里已标注 Vue 已实装 | `pnpm add @motion-effects/vue` + 装该组件所需的可选 peer（见 §1 与 README 矩阵）+ `import '@motion-effects/vue/style.css'`。**推荐子路径默认导入** `import X from '@motion-effects/vue/components/<Name>'`（最轻）；从根入口引入则需装齐全部可选 peer。**不要**为了用它复制源码；详细用法见 `../../packages/vue/README.md` |
 | **A. 直译** | Vue 3 / Nuxt，但该特效**还没**移植到 `packages/vue/`；或必须改组件内部 | 按本手册逐段翻译 JSX → `<template>`，逻辑搬进 `<script setup lang="ts">` |
 | B. React 岛 | 项目已有 React 运行时且允许共存 | 用 iframe / Web Component 包一层；只在 A 成本不可接受时用 |
 | C. 只用演示 HTML | 原型 / 静态页 / 设计稿 | 直接引 `assets/demos/*.html`；**不要**当生产组件交付 |
@@ -17,7 +17,7 @@
 
 ## 1. 依赖对照
 
-> 下表是**移植（路径 A）**时的依赖对照。只是接入已移植的组件（路径 0），装 `@motion-effects/vue` 即可，`motion-v` / `@vueuse/core` / 图标库随包带上，不必逐个安装。
+> 下表是**移植（路径 A）**时的依赖对照。接入已移植的组件（路径 0）时，`vue` / `@vueuse/core` 是必需 peer，`motion-v` / 图标库 / `three` / `gsap` / 字体都是**可选 peer，不随包安装**——按所用组件装对应的那几个（矩阵见 `../../packages/vue/README.md`）。子路径引入零可选依赖的组件只需核心包；从根入口引入需装齐全部可选 peer。
 
 | React 侧 | Vue 3 侧 | 说明 |
 |---|---|---|

@@ -4,12 +4,9 @@ import { usePrefersReducedMotion } from '../composables/usePrefersReducedMotion'
 import {
   analytics,
   automationActivity,
-  deviceLabels,
-  deviceTones,
   initialWork,
   number,
   periods,
-  recentActivity,
   routeFromHash,
   saveCsv,
   statusStyle,

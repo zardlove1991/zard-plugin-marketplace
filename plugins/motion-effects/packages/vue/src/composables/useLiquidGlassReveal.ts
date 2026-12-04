@@ -2,7 +2,8 @@
 import { prefersReducedMotion } from './usePrefersReducedMotion'
 // WebGL2 Logo 揭示引擎：结构性改写成 Vue 生命周期，时间曲线逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
-import { BOX, LOOKS, OUTRO, clamp01, createRenderer, endOf, frameAt, loadLogo, logoUrl, type LogoData } from './liquidGlassRevealEngine'
+import { OUTRO, clamp01, createRenderer, endOf, frameAt, loadLogo, logoUrl, type LogoData } from './liquidGlassRevealEngine'
+import { createRafLoop } from './rafLoop'
 
 export interface UseLiquidGlassRevealOptions {
   wrap: Ref<HTMLElement | null>
@@ -39,11 +40,14 @@ export function startEngine(wrap, live) {
   let dirty = true
   let visible = false
   let lost = false
-  let raf = 0
   let last = 0
+  let disposed = false
+
+  // 帧循环只有一个：可见、在播、logo 已就绪且上下文没丢的时候持续出帧，否则自己停；kick() 随时再唤起。
+  // 引擎不依赖组件（startEngine 也可以在别处单独用），所以用与框架无关的 createRafLoop。
+  const frames = createRafLoop({ onFrame: (_delta, _elapsed, now) => tick(now) })
 
   function tick(now: number) {
-    raf = 0
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
     const { settings: P, loop, speed, time: fixed } = live.current
@@ -90,22 +94,20 @@ export function startEngine(wrap, live) {
       renderer.render(frameAt(Math.min(time, end), P, outro), w, h, tile * dpr)
       dirty = false
     }
-    if (visible && playing && logo && !lost) raf = requestAnimationFrame(tick)
+    if (!(visible && playing && logo && !lost)) frames.stop()
   }
 
   function kick() {
-    if (raf || !visible || lost) return
+    // 只在没在跑时重置 last：恢复后的第一帧 dt 是「唤醒到出帧」的间隔，不是 0
+    if (disposed || frames.isRunning() || !visible || lost) return
     last = performance.now()
-    raf = requestAnimationFrame(tick)
+    frames.start()
   }
 
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
     if (visible) kick()
-    else if (raf) {
-      cancelAnimationFrame(raf)
-      raf = 0
-    }
+    else frames.stop()
   })
   io.observe(wrap)
   const ro = new ResizeObserver(() => {
@@ -158,7 +160,8 @@ export function startEngine(wrap, live) {
       kick()
     },
     dispose() {
-      if (raf) cancelAnimationFrame(raf)
+      disposed = true
+      frames.stop()
       io.disconnect()
       ro.disconnect()
       canvas.removeEventListener("webglcontextlost", onLost)

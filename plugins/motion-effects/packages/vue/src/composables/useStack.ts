@@ -2,6 +2,7 @@
 // 弹簧曲线用 motion-v 的 animate（与 React 的 motion/react 同源），逐帧状态不进响应式。
 import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { animate, motionValue, useReducedMotion } from 'motion-v'
+import { useRafLoop } from './useRafLoop'
 import {
   CLICK_SLOP,
   EXITS,
@@ -47,6 +48,15 @@ export function useStack({ root, getSettings, onChange }: UseStackOptions) {
   let alive = true
   let mounted = false
   let changed = false
+
+  // 甩牌时的逐帧巡检：每张飞出去的牌登记一个检查函数，共用一个帧循环，全部落定后循环自己停
+  const flights = new Map<() => void, () => void>()
+  const flightLoop = useRafLoop({
+    onFrame: () => {
+      for (const check of [...flights.keys()]) check()
+      if (!flights.size) flightLoop.stop()
+    }
+  })
 
   const settings = (): StackSettings & { reduceMotion: boolean } => {
     const s = getSettings()
@@ -265,9 +275,9 @@ export function useStack({ root, getSettings, onChange }: UseStackOptions) {
       }
       return true
     }
-    const watch = () => {
+    const check = () => {
       if (!alive || (flight.turned && landed)) {
-        clearTimeout(fallback)
+        release()
         return
       }
       const x = values.x.get()
@@ -275,9 +285,14 @@ export function useStack({ root, getSettings, onChange }: UseStackOptions) {
       const outward = values.x.getVelocity() * dx + values.y.getVelocity() * dy
       if (!flight.turned && (Math.hypot(out[0] - x, out[1] - y) <= span * 0.06 || outward < 0)) turn()
       if (!landed && (clearOfPile() || (flight.turned && outward < 0))) land()
-      requestAnimationFrame(watch)
     }
-    requestAnimationFrame(watch)
+    // 落定、或者组件卸载时撤掉巡检并清掉兜底定时器
+    const release = () => {
+      flights.delete(check)
+      clearTimeout(fallback)
+    }
+    flights.set(check, release)
+    flightLoop.start()
   }
 
   const lean = (drag: any) => {
@@ -451,6 +466,8 @@ export function useStack({ root, getSettings, onChange }: UseStackOptions) {
 
   onBeforeUnmount(() => {
     alive = false
+    flights.forEach(release => release())
+    flights.clear()
     if (dragRef) clearTimeout(dragRef.idle)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)

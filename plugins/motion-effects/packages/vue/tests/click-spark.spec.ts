@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import ClickSpark from '../src/components/ClickSpark.vue'
 import { installCanvas2DMock } from './helpers/canvas2d'
 import { advanceFrames } from './helpers/frames'

@@ -384,13 +384,25 @@ function createEngine(
     let disposed = false;
     let lost = false;
 
+    const deletePrograms = () => {
+      Object.values(programs).forEach(item => gl.deleteProgram(item.program));
+    };
+    // 开了并行编译时，链接没完成就不能删 program：retire 没法立刻删时交给这个小循环每帧看一眼
+    const retireLoop = createRafLoop({
+      onFrame: () => {
+        if (gl.isContextLost() || ready || complete()) {
+          deletePrograms();
+          retireLoop.stop();
+        }
+      }
+    });
     const retire = () => {
       if (gl.isContextLost()) return;
-      if (!ready && !complete()) {
-        requestAnimationFrame(retire);
+      if (ready || complete()) {
+        deletePrograms();
         return;
       }
-      Object.values(programs).forEach(item => gl.deleteProgram(item.program));
+      retireLoop.start();
     };
 
     const release = () => {
@@ -815,7 +827,6 @@ function createEngine(
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const introPointer: Pointer = { x: 0, y: 0, px: 0, py: 0, ready: false, moved: false, offset: Math.random() };
     let introStart = intro && !reduced ? performance.now() + 150 : -1;
-    let raf = 0;
     let last = 0;
     let lastActivity = performance.now();
 
@@ -852,14 +863,20 @@ function createEngine(
       });
     };
 
+    // now 是动画帧的时间戳；步长仍由 last 自己算（wake / hold 把 last 追平到 performance.now()）
     const frame = (now: number) => {
-      raf = 0;
-      if (disposed || lost) return;
+      if (disposed || lost) {
+        loop.stop();
+        return;
+      }
       if (!ready) {
-        if (gl.isContextLost()) return;
+        if (gl.isContextLost()) {
+          loop.stop();
+          return;
+        }
         if (!finish()) {
+          // 着色器还在并行编译：下一帧再看
           hold();
-          raf = requestAnimationFrame(frame);
           return;
         }
         if (broken) {
@@ -885,15 +902,22 @@ function createEngine(
       step(dt);
       render();
       const quiet = (2.2 * s.trail + 0.4) * 1000;
-      if (introStart >= 0 || now - lastActivity < quiet) raf = requestAnimationFrame(frame);
-      else clearScreen();
+      // 开场没走完、或者 quiet 之内还有输入：接着出帧；否则清屏后停下，等下一次 wake()
+      if (introStart >= 0 || now - lastActivity < quiet) return;
+      clearScreen();
+      loop.stop();
     };
+
+    // 帧循环：wake() 排上，流体静止后自己停；引擎销毁时一并停
+    const loop = createRafLoop({ onFrame: (_delta, _elapsed, now) => frame(now) });
 
     const wake = () => {
       lastActivity = performance.now();
-      if (raf || disposed || lost) return;
+      if (disposed || lost) return;
+      // 已经在跑就不动 last：否则紧跟其后的那一帧步长会被这一下截短
+      if (loop.isRunning()) return;
       last = performance.now();
-      raf = requestAnimationFrame(frame);
+      loop.start();
     };
 
     const locate = (clientX: number, clientY: number) => {
@@ -963,8 +987,7 @@ function createEngine(
     const onLost = (event: Event) => {
       event.preventDefault();
       lost = true;
-      cancelAnimationFrame(raf);
-      raf = 0;
+      loop.stop();
     };
     const onRestored = () => onContextRestored();
 
@@ -981,7 +1004,7 @@ function createEngine(
     const dispose = () => {
       if (disposed) return;
       disposed = true;
-      cancelAnimationFrame(raf);
+      loop.stop();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('touchstart', onTouchStart);
@@ -1009,6 +1032,7 @@ function createEngine(
 /* ---------- Vue composable ---------- */
 
 import { onBeforeUnmount, onMounted, ref, watch, type CSSProperties, type Ref } from 'vue'
+import { createRafLoop } from './rafLoop';
 
 export interface SplashCursorSettings {
   colors?: string[]

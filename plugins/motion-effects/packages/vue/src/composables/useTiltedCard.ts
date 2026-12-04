@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from './usePrefersReducedMotion'
+import { useRafLoop } from './useRafLoop'
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 
 const FLIP_THRESHOLD = 6
@@ -58,6 +59,10 @@ export function useTiltedCard(options: UseTiltedCardOptions) {
   const flipRef: { current: (() => boolean) | null } = { current: null }
   const canFlip = () => flipRef.current?.() ?? true
 
+  // 帧循环只有一个：start() 每次重建引擎时只换掉逐帧函数，循环本身随组件卸载自动停
+  let onFrame: ((delta: number, now: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: (delta, _elapsed, now) => onFrame?.(delta, now) })
+
   let teardown: (() => void) | null = null
 
   const start = () => {
@@ -101,8 +106,6 @@ export function useTiltedCard(options: UseTiltedCardOptions) {
     let introAt = -1
     let time = 0.37
     let focused = false
-    let raf = 0
-    let last = 0
     let visible = true
 
     if (s.intro && !reduced) {
@@ -113,10 +116,8 @@ export function useTiltedCard(options: UseTiltedCardOptions) {
       surface.style.opacity = '0'
     }
 
-    const frame = (now: number) => {
-      raf = 0
-      const dt = clamp((now - last) / 1000 || 0, 0, 0.05)
-      last = Math.max(last, now)
+    onFrame = (delta, now) => {
+      const dt = clamp(delta / 1000, 0, 0.05)
       time += dt
       let busy = false
 
@@ -211,13 +212,11 @@ export function useTiltedCard(options: UseTiltedCardOptions) {
         tip.style.opacity = Math.max(0, state.shown!).toFixed(3)
       }
 
-      if ((busy || (!settle && s.intro)) && visible) raf = requestAnimationFrame(frame)
+      if (!(busy || (!settle && s.intro)) || !visible) loop.stop()
     }
 
     const wake = () => {
-      if (raf || !visible) return
-      last = performance.now()
-      raf = requestAnimationFrame(frame)
+      if (visible) loop.start()
     }
     wakeRef.current = wake
 
@@ -354,7 +353,8 @@ export function useTiltedCard(options: UseTiltedCardOptions) {
     wake()
 
     teardown = () => {
-      cancelAnimationFrame(raf)
+      loop.stop()
+      onFrame = null
       wakeRef.current = null
       flipRef.current = null
       observer.disconnect()

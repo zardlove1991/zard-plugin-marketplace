@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, shallowRef, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 
 interface UseScrollLockedVideoOptions {
   section: Ref<HTMLElement | null>
@@ -21,6 +22,10 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  */
 export function useScrollLockedVideo(options: UseScrollLockedVideoOptions) {
   const ready = shallowRef(false)
+  let onTick: (() => void) | null = null
+  const loop = useRafLoop({
+    onFrame: () => onTick?.()
+  })
 
   onMounted(() => {
     const video = options.video.value
@@ -28,7 +33,6 @@ export function useScrollLockedVideo(options: UseScrollLockedVideoOptions) {
     if (!video || !section) return
 
     let duration = 0
-    let rafId = 0
     let targetProgress = 0
     let currentProgress = 0
     let hasStartedScrolling = false
@@ -142,7 +146,7 @@ export function useScrollLockedVideo(options: UseScrollLockedVideoOptions) {
     section.addEventListener('touchstart', onTouchStart, { passive: true, capture: true })
     section.addEventListener('touchmove', onTouchMove, { passive: false, capture: true })
 
-    const frame = () => {
+    onTick = () => {
       currentProgress += (targetProgress - currentProgress) * 0.18
 
       if (duration > 0) {
@@ -174,12 +178,10 @@ export function useScrollLockedVideo(options: UseScrollLockedVideoOptions) {
       if (progress) {
         progress.style.transform = `scaleX(${currentProgress})`
       }
-
-      rafId = requestAnimationFrame(frame)
     }
 
     if (!reduceMotion) {
-      rafId = requestAnimationFrame(frame)
+      loop.start()
     }
 
     onBeforeUnmount(() => {
@@ -190,7 +192,8 @@ export function useScrollLockedVideo(options: UseScrollLockedVideoOptions) {
       window.removeEventListener('touchmove', onTouchMove)
       section.removeEventListener('touchstart', onTouchStart, true)
       section.removeEventListener('touchmove', onTouchMove, true)
-      cancelAnimationFrame(rafId)
+      onTick = null
+      loop.stop()
       releaseLock()
     })
   })

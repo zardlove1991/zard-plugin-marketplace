@@ -2,12 +2,12 @@
 // GhostFibers 引擎：把 React 原件的 useEffect 主体逐段搬成 Vue 生命周期。
 // WebGL2 渲染、bloom 链、命中检测与交互逻辑与上游一致。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import {
   BLOOM_LEVELS,
   CAMERA,
   COMPOSITE_FRAGMENT,
   COMPOSITE_UNIFORMS,
-  DEG,
   DOT_FRAGMENT,
   DOT_UNIFORMS,
   DOT_VERTEX,
@@ -17,8 +17,6 @@ import {
   BRIGHT_FRAGMENT,
   DOWN_FRAGMENT,
   UP_FRAGMENT,
-  GRADIENTS,
-  HOVER_EFFECTS,
   INTRO_SECONDS,
   MAX_RENDER_DIM,
   PLACEMENTS,
@@ -31,10 +29,7 @@ import {
   frustum,
   link,
   multiply,
-  orientation,
-  type GhostFibersFiberStyle,
-  type GhostFibersGradient,
-  type GhostFibersHoverEffect
+  orientation
 } from './ghostFibersCore'
 
 export interface GhostFibersSettings {
@@ -86,6 +81,10 @@ export interface UseGhostFibersOptions {
 export function useGhostFibers({ root, canvas, getSettings }: UseGhostFibersOptions) {
   const status = ref<'loading' | 'ready' | 'error'>('loading')
   let wakeEngine: (() => void) | null = null
+
+  // 帧循环只有一个，onMounted 里装上逐帧函数；滚出视口、切到后台时停下，回来再启动，卸载时自动停
+  let onFrame: ((delta: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: delta => onFrame?.(delta) })
 
   onMounted(() => {
     const container = root.value
@@ -161,10 +160,7 @@ export function useGhostFibers({ root, canvas, getSettings }: UseGhostFibersOpti
       pulse: { s: 0, age: 9, strength: 0, ribbon: 0 },
       camera: null
     }
-    let raf = 0
-    let last = 0
     let visible = true
-    let alive = true
 
     const toRgb = (value, fallback) => {
       if (!probeContext || !value) return fallback
@@ -410,13 +406,15 @@ export function useGhostFibers({ root, canvas, getSettings }: UseGhostFibersOpti
       gl.bindVertexArray(null)
     }
 
-    const frame = now => {
-      raf = 0
-      if (!alive || !visible || document.hidden) return
+    onFrame = delta => {
+      if (!visible || document.hidden) {
+        loop.stop()
+        return
+      }
       const s = getSettings()
-      const elapsed = last ? (now - last) / 1000 : 1 / 60
+      // 重新启动（含从不可见恢复）之后的第一帧 delta 为 0：沿用原来的约定，这一帧按 1/60 秒推进
+      const elapsed = delta > 0 ? delta / 1000 : 1 / 60
       const dt = Math.min(0.05, elapsed)
-      last = now
       const moving = !s.paused && !reduce
       if (moving) {
         state.frame += 1
@@ -464,12 +462,12 @@ export function useGhostFibers({ root, canvas, getSettings }: UseGhostFibersOpti
         Math.abs(lookY - look.y) > 0.0002 ||
         Math.abs(focusGoal - state.focus) > 0.001 ||
         state.pulse.strength > 0.001
-      if (moving || settling) raf = requestAnimationFrame(frame)
-      else last = 0
+      if (!(moving || settling)) loop.stop()
     }
 
+    // 已经在跑时 start() 什么都不做
     const wake = () => {
-      if (!raf && alive && visible && !document.hidden) raf = requestAnimationFrame(frame)
+      if (visible && !document.hidden) loop.start()
     }
 
     const onPointerMove = event => {
@@ -504,8 +502,9 @@ export function useGhostFibers({ root, canvas, getSettings }: UseGhostFibersOpti
       wake()
     }
 
+    // 停掉再启动会让下一帧按「刚启动」算：后台积压的那段时间不会被一口气补上
     const onVisibility = () => {
-      last = 0
+      loop.stop()
       wake()
     }
 
@@ -514,7 +513,7 @@ export function useGhostFibers({ root, canvas, getSettings }: UseGhostFibersOpti
     const intersection = new IntersectionObserver(entries => {
       visible = entries.some(entry => entry.isIntersecting)
       if (visible) {
-        last = 0
+        loop.stop()
         wake()
       }
     })
@@ -527,14 +526,15 @@ export function useGhostFibers({ root, canvas, getSettings }: UseGhostFibersOpti
     wake()
 
     wakeEngine = () => {
-      if (!raf) render()
+      // 没在跑时先同步重绘一帧，设置的变化立刻可见；在跑就交给下一帧
+      if (!loop.isRunning()) render()
       wake()
     }
     status.value = 'ready'
 
     onBeforeUnmount(() => {
-      alive = false
-      cancelAnimationFrame(raf)
+      loop.stop()
+      onFrame = null
       wakeEngine = null
       resizeObserver.disconnect()
       intersection.disconnect()

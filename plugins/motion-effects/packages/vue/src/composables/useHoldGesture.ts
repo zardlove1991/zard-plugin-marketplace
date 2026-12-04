@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, shallowRef, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 
 export type HoldPhase = 'idle' | 'holding' | 'done'
 export type HoldInput = 'pointer' | 'key' | null
@@ -25,21 +26,13 @@ interface GestureState {
 }
 
 interface MotionState {
-  raf: number
   p: number
   from: number
   to: number
   start: number
-}
-
-const raf = (cb: FrameRequestCallback): number =>
-  typeof requestAnimationFrame === 'function'
-    ? requestAnimationFrame(cb)
-    : (setTimeout(() => cb(performance.now()), 16) as unknown as number)
-
-const caf = (id: number): void => {
-  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id)
-  else clearTimeout(id)
+  /** 当前这次进度补间的时长与缓动 */
+  duration: number
+  ease: (t: number) => number
 }
 
 /**
@@ -52,8 +45,22 @@ export function useHoldGesture(options: UseHoldGestureOptions) {
 
   const gesture: GestureState = { pointerId: null, start: 0, rect: null }
   const timers = { complete: 0, reset: 0 }
-  const motion: MotionState = { raf: 0, p: 0, from: 0, to: 0, start: 0 }
+  const motion: MotionState = { p: 0, from: 0, to: 0, start: 0, duration: 0, ease: LINEAR }
   let observer: ResizeObserver | null = null
+
+  // 进度补间的帧循环：drive() 换目标时重启，补间走完自动停，组件卸载自动停
+  const loop = useRafLoop({
+    onFrame: (_delta, _elapsed, now) => {
+      const t =
+        motion.duration > 0 ? Math.min(1, Math.max(0, (now - motion.start) / motion.duration)) : 1
+      motion.p = motion.from + (motion.to - motion.from) * motion.ease(t)
+      options.button.value?.style.setProperty('--hb-p', motion.p.toFixed(4))
+      if (t >= 1) {
+        loop.stop()
+        if (motion.to === 1) complete()
+      }
+    }
+  })
 
   const go = (next: HoldPhase, kind: HoldInput = null) => {
     phase.value = next
@@ -68,24 +75,13 @@ export function useHoldGesture(options: UseHoldGestureOptions) {
   }
 
   const drive = (to: number, duration: number, ease: (t: number) => number) => {
-    caf(motion.raf)
+    loop.stop()
     motion.from = motion.p
     motion.to = to
+    motion.duration = duration
+    motion.ease = ease
     motion.start = performance.now()
-
-    const step = (now: number) => {
-      const t = duration > 0 ? Math.min(1, (now - motion.start) / duration) : 1
-      motion.p = motion.from + (motion.to - motion.from) * ease(t)
-      options.button.value?.style.setProperty('--hb-p', motion.p.toFixed(4))
-      if (t < 1) {
-        motion.raf = raf(step)
-        return
-      }
-      motion.raf = 0
-      if (motion.to === 1) complete()
-    }
-
-    motion.raf = raf(step)
+    loop.start()
   }
 
   const complete = () => {
@@ -205,7 +201,6 @@ export function useHoldGesture(options: UseHoldGestureOptions) {
 
   onBeforeUnmount(() => {
     clearTimers()
-    caf(motion.raf)
     observer?.disconnect()
     observer = null
     window.removeEventListener('blur', cancel)

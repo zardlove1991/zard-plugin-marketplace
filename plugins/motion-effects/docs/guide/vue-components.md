@@ -48,17 +48,30 @@
 
 ```bash
 pnpm add @motion-effects/vue
-
-# 可选 peer：用到 Lanyard / PaperCrumple 再装 three；用到 GlassyDashboard 再装 gsap 与字体
-pnpm add three gsap @fontsource-variable/manrope
 ```
 
-`motion-v`、`@vueuse/core`、图标库随包安装；`three` / `gsap` / `@fontsource-variable/manrope` 不随包安装，只装你要用的组件需要的那几个，其余组件不受影响。
+`vue`（≥3.5）与 `@vueuse/core` 是必需 peer；`motion-v`、图标库、`three`、`gsap`、字体都是**可选 peer，不随包安装**，只装你要用的组件需要的那几个：
+
+| 可选 peer | 需要它的组件 |
+|---|---|
+| `motion-v` | AIPromptBox、FlipCard、RubberSegment、Stack、SwipeRow |
+| `@lucide/vue` | AIPromptBox、GlassyDashboard |
+| `@hugeicons/vue` + `@hugeicons/core-free-icons` | AnimatedList、MagicBento、ReflectiveCard、Stepper、SwipeRow |
+| `three` | Lanyard、PaperCrumple |
+| `gsap` + `@fontsource-variable/manrope` | GlassyDashboard |
+
+```bash
+# 例：只用 SwipeRow 与 Lanyard
+pnpm add motion-v @hugeicons/vue @hugeicons/core-free-icons three
+```
+
+**按组件子路径引入最轻**：零可选依赖的组件（HoldButton、SpotlightCard、AnimatedIcon 等）只装核心包即可。**从主入口引入则需装齐上表全部可选 peer**（主入口 eagerly 导出所有组件），否则构建会因缺失 peer 报错。
 
 样式要引入一次 —— 产物里的 CSS 不会跟着 JS 自动注入：
 
 ```ts
 import '@motion-effects/vue/style.css'   // 全量样式，约 138 KB
+// 或配合子路径按组件引入：import '@motion-effects/vue/components/HoldButton.css'
 ```
 
 ## 导入
@@ -68,11 +81,20 @@ import { AIPromptBox, AnimatedList, CircularGallery, ClickSpark, Dock, GhostFibe
 import type { SwipeAction } from '@motion-effects/vue'
 ```
 
-也可以按组件子路径引入，便于 tree-shaking（样式仍由上面的 `style.css` 提供）：
+也可以按组件子路径引入（**默认导出**），便于 tree-shaking，样式按组件引入：
 
 ```ts
-import { HoldButton } from '@motion-effects/vue/components/HoldButton'
+import HoldButton from '@motion-effects/vue/components/HoldButton'
+import '@motion-effects/vue/components/HoldButton.css'
 import { AnimatedIcon } from '@motion-effects/vue/icons'
+```
+
+或用 `unplugin-vue-components` 自动按需引入（解析器默认按组件附带 CSS）：
+
+```ts
+import Components from 'unplugin-vue-components/vite'
+import { MotionEffectsResolver } from '@motion-effects/vue/resolver'
+// plugins: [Components({ resolvers: [MotionEffectsResolver()] })]
 ```
 
 ## 示例
@@ -140,7 +162,8 @@ const actions: SwipeAction[] = [
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { PeakChart, PEAK_CHART_SERIES } from '@motion-effects/vue'
+import { PeakChart } from '@motion-effects/vue'
+import { PEAK_CHART_SERIES } from '@motion-effects/vue/presets'
 
 const period = ref('Monthly')
 </script>
@@ -249,7 +272,8 @@ import { SpotlightCard } from '@motion-effects/vue'
 
 ```vue
 <script setup lang="ts">
-import { LiquidNavbar, NimbusIcons } from '@motion-effects/vue'
+import { LiquidNavbar } from '@motion-effects/vue'
+import { NimbusIcons } from '@motion-effects/vue/presets'
 import type { LiquidNavItem } from '@motion-effects/vue'
 
 const items: LiquidNavItem[] = [

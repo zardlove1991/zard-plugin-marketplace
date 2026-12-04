@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 封面画的生成 / 缓存 / 队列，逐段照搬 React 原件。
+import { createRafLoop } from "./rafLoop";
 
 export type ArtPreset = "aurora" | "ember" | "dusk" | "glacier" | "verdant"
 
@@ -376,33 +377,27 @@ export const recipeOf = (art: ArtPreset | ArtRecipe): ArtRecipe => (typeof art =
 type Painted = HTMLCanvasElement
 const artCache = new Map<string, Promise<Painted>>()
 const queue: { job: ArtJob; priority: number; done: (c: Painted) => void }[] = []
-let pumping = false
-
-function pump() {
-  if (pumping) return
-  pumping = true
-  const tick = () => {
-    const until = performance.now() + 7
+// 队列里有活就一直出帧，每帧最多画约 7ms；画空了循环自己停，下次 paint() 再由 pump() 排上。
+const paintLoop = createRafLoop({
+  onFrame: () => {
+    const until = performance.now() + 7;
     while (queue.length && performance.now() < until) {
-      const head = queue[0]
+      const head = queue[0];
       if (head.job.step(4)) {
-        queue.shift()
-        const c = document.createElement("canvas")
-        c.width = head.job.width
-        c.height = head.job.height
-        c.getContext("2d")?.putImageData(new ImageData(head.job.pixels as Uint8ClampedArray<ArrayBuffer>, c.width, c.height), 0, 0)
-        head.done(c)
+        queue.shift();
+        const c = document.createElement("canvas");
+        c.width = head.job.width;
+        c.height = head.job.height;
+        c.getContext("2d")?.putImageData(new ImageData(head.job.pixels as Uint8ClampedArray<ArrayBuffer>, c.width, c.height), 0, 0);
+        head.done(c);
       }
     }
-    if (queue.length) schedule(tick)
-    else pumping = false
+    if (!queue.length) paintLoop.stop();
   }
-  schedule(tick)
-}
+});
 
-function schedule(tick: () => void) {
-  if (typeof requestAnimationFrame === "function") requestAnimationFrame(tick)
-  else setTimeout(tick, 16)
+function pump() {
+  paintLoop.start();
 }
 
 /** Lower priority paints first: back panels (0) before the files tucked behind glass (1). */

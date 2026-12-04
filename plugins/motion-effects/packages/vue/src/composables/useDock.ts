@@ -9,6 +9,7 @@ import { prefersReducedMotion } from './usePrefersReducedMotion'
  * 2) 参数从取值器读，不依赖 React 的 settingsRef
  */
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 
 export type DockSide = 'bottom' | 'top' | 'left' | 'right'
 export type DockTheme = 'dark' | 'light'
@@ -189,9 +190,6 @@ export function useDock({ root, itemEls, getSettings }: UseDockOptions) {
 
   /* ---------------- 引擎 ---------------- */
 
-  let raf = 0
-  let alive = true
-  let last = 0
   let lastBase = 0
   let focused = -1
   let held: number | null = null
@@ -212,12 +210,9 @@ export function useDock({ root, itemEls, getSettings }: UseDockOptions) {
     return state
   }
 
-  const tick = () => {
-    raf = 0
-    if (!alive) return
+  const tick = (delta: number) => {
     const s = settings()
-    const dt = Math.min(1 / 30, Math.max(0.001, (performance.now() - last) / 1000))
-    last = performance.now()
+    const dt = Math.min(1 / 30, Math.max(0.001, delta / 1000))
     if (s.base !== lastBase) {
       const ratio = s.base / lastBase
       motion.forEach(state => {
@@ -227,7 +222,10 @@ export function useDock({ root, itemEls, getSettings }: UseDockOptions) {
       lastBase = s.base
     }
     const host = root.value
-    if (!host) return
+    if (!host) {
+      loop.stop()
+      return
+    }
     const rect = host.getBoundingClientRect()
     // 指针换算成宿主内的布局像素：页面被 CSS zoom 放大时 rect 是放大后的值
     const zoom = host.offsetWidth ? rect.width / host.offsetWidth : 1
@@ -300,13 +298,15 @@ export function useDock({ root, itemEls, getSettings }: UseDockOptions) {
       }
     })
 
-    if (moving) raf = requestAnimationFrame(tick)
+    // 弹簧全部落定（也没人在跳）就停下，等下一次 wake()
+    if (!moving) loop.stop()
   }
 
+  // 帧循环只有一个：指针一动、焦点一变就 wake()，闲下来自己停，卸载时自动停
+  const loop = useRafLoop({ onFrame: delta => tick(delta) })
+
   const wake = () => {
-    if (raf || !alive) return
-    last = performance.now()
-    raf = requestAnimationFrame(tick)
+    loop.start()
   }
 
   let reduceMotion = false
@@ -527,8 +527,6 @@ export function useDock({ root, itemEls, getSettings }: UseDockOptions) {
   })
 
   onBeforeUnmount(() => {
-    alive = false
-    cancelAnimationFrame(raf)
     window.clearTimeout(hideTimer)
     const host = root.value
     if (host) {

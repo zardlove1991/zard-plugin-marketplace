@@ -1,8 +1,9 @@
 // @ts-nocheck
 import { prefersReducedMotion } from './usePrefersReducedMotion'
+import { useRafLoop } from './useRafLoop'
 // WebGL2 反射卡引擎：结构性改写成 Vue 生命周期，着色器与渲染器逐段照搬 React 原件。
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
-import { createRenderer, FADE_SECONDS, INTRO_MS, OVERSCAN, parseColor, toPx, VIEW_DISTANCE } from './reflectiveCardEngine'
+import { createRenderer, FADE_SECONDS, INTRO_MS, parseColor } from './reflectiveCardEngine'
 
 export interface UseReflectiveCardOptions {
   root: Ref<HTMLElement | null>
@@ -63,6 +64,10 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
     intro: intro()
   })
 
+  // 帧循环只有一个：start() 每次重建引擎时只换掉逐帧函数，循环本身随组件卸载自动停
+  let onFrame: ((delta: number, now: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: (delta, _elapsed, now) => onFrame?.(delta, now) })
+
   function start() {
     teardown?.()
     teardown = null
@@ -95,8 +100,6 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
     let presenceStart = 0;
     let slowUntil = 0;
     let touchId = null;
-    let raf = 0;
-    let last = 0;
     let visible = true;
     let pageVisible = document.visibilityState !== 'hidden';
     let lost = false;
@@ -171,15 +174,17 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
       wake();
     };
 
-    const frame = now => {
-      raf = 0;
+    onFrame = (delta, now) => {
       if (resizePending) {
         resizePending = false;
         applyResize();
       }
-      if (lost) return;
-      const dt = Math.min(0.05, (now - last) / 1000 || 0);
-      last = now;
+      // 上下文丢了就停在这里；恢复时 generation 变化会整个重建引擎
+      if (lost) {
+        loop.stop();
+        return;
+      }
+      const dt = Math.min(0.05, delta / 1000 || 0);
       const slow = now < slowUntil;
       const stiffness = slow ? 24 : 120;
       const damping = slow ? 9 : 16;
@@ -252,13 +257,13 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
         });
       }
 
-      if ((moving || playing) && visible && pageVisible) raf = requestAnimationFrame(frame);
+      if (!((moving || playing) && visible && pageVisible)) loop.stop();
     };
 
+    // 已经在跑时 start() 什么都不做，不会打断正在进行的弹簧
     const wake = () => {
-      if (raf || lost || !visible || !pageVisible) return;
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
+      if (lost || !visible || !pageVisible) return;
+      loop.start();
     };
     wakeRef.current = wake;
 
@@ -312,8 +317,7 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
     const onLost = event => {
       event.preventDefault();
       lost = true;
-      cancelAnimationFrame(raf);
-      raf = 0;
+      loop.stop();
     };
     const onRestored = () => generation.value += 1;
     canvas.addEventListener('webglcontextlost', onLost);
@@ -364,7 +368,8 @@ export function useReflectiveCard(options: UseReflectiveCardOptions) {
     wake();
 
     teardown = () => {
-      cancelAnimationFrame(raf);
+      loop.stop();
+      onFrame = null;
       wakeRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();

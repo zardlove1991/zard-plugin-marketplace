@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 import type { SignaturePen, SignaturePoint, SignatureStrokes } from '../types'
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -74,12 +75,29 @@ export function useSignature(options: UseSignatureOptions) {
   const reveal = ref(0)
   const dark = ref(true)
 
-  let raf = 0
+  /** 当前这次回放；gen 用来认出「已经被新的 play() / clear() 取代」的旧回放 */
+  let playback: { gen: number; step: (now: number) => boolean } | null = null
   let gen = 0
   let loopTimer = 0
   let strokesData: SignatureStrokes = mode() === 'sign' ? [] : strokes()
   let drawing: SignatureStrokes = []
   let active = 0
+
+  // 回放补间的帧循环：play() 重新开始时重启，走完自动停，组件卸载自动停。
+  // 进度用帧时间戳对 performance.now() 的起点来算，和原来一致。
+  const playLoop = useRafLoop({
+    onFrame: (_delta, _elapsed, now) => {
+      const current = playback
+      if (!current || current.gen !== gen) {
+        playLoop.stop()
+        return
+      }
+      if (current.step(now)) {
+        playLoop.stop()
+        onComplete()
+      }
+    }
+  })
 
   const fit = () => {
     const cv = canvas.value
@@ -132,40 +150,41 @@ export function useSignature(options: UseSignatureOptions) {
   }
 
   const play = () => {
-    cancelAnimationFrame(raf)
+    playLoop.stop()
     const g = ++gen
     strokesData = strokes()
     drawn.value = true
     const label = text()
+    const start = performance.now()
     if (label && mode() === 'play') {
       const duration = (label.length * 360) / Math.max(0.1, speed())
       reveal.value = 0
-      const start = performance.now()
-      const tick = (now: number) => {
-        if (g !== gen) return
-        const t = clamp((now - start) / duration, 0, 1)
-        reveal.value = t
-        if (t < 1) raf = requestAnimationFrame(tick)
-        else onComplete()
+      // step 返回 true 表示这一帧回放走完
+      playback = {
+        gen: g,
+        step: now => {
+          const t = clamp((now - start) / duration, 0, 1)
+          reveal.value = t
+          return t >= 1
+        }
       }
-      raf = requestAnimationFrame(tick)
-      return
+    } else {
+      const total = strokesData.reduce((n, s) => n + s.length, 0) || 1
+      const duration = (total / 26 / Math.max(0.1, speed())) * 1000
+      playback = {
+        gen: g,
+        step: now => {
+          const t = clamp((now - start) / duration, 0, 1)
+          paintProgress(t)
+          return t >= 1
+        }
+      }
     }
-    const total = strokesData.reduce((n, s) => n + s.length, 0) || 1
-    const duration = (total / 26 / Math.max(0.1, speed())) * 1000
-    const start = performance.now()
-    const tick = (now: number) => {
-      if (g !== gen) return
-      const t = clamp((now - start) / duration, 0, 1)
-      paintProgress(t)
-      if (t < 1) raf = requestAnimationFrame(tick)
-      else onComplete()
-    }
-    raf = requestAnimationFrame(tick)
+    playLoop.start()
   }
 
   const clear = () => {
-    cancelAnimationFrame(raf)
+    playLoop.stop()
     gen += 1
     drawing = []
     strokesData = []
@@ -270,9 +289,12 @@ export function useSignature(options: UseSignatureOptions) {
   )
 
   let intersection: IntersectionObserver | null = null
+  /** 滚进视口后延迟开播的定时器；重新 startAutoplay() 或卸载时都要清 */
+  let autoplayTimer = 0
   const startAutoplay = () => {
     intersection?.disconnect()
     intersection = null
+    window.clearTimeout(autoplayTimer)
     if (mode() !== 'play') return
     if (!autoplay()) {
       drawn.value = true
@@ -287,7 +309,7 @@ export function useSignature(options: UseSignatureOptions) {
     const io = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting) {
         io.disconnect()
-        window.setTimeout(play, 260)
+        autoplayTimer = window.setTimeout(play, 260)
       }
     }, { threshold: 0.25 })
     io.observe(el)
@@ -315,8 +337,9 @@ export function useSignature(options: UseSignatureOptions) {
   )
 
   onBeforeUnmount(() => {
-    cancelAnimationFrame(raf)
+    // 回放的帧循环由 useRafLoop 在卸载时自动停
     window.clearTimeout(loopTimer)
+    window.clearTimeout(autoplayTimer)
     intersection?.disconnect()
   })
 

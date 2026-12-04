@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 
 type SpotlightTheme = 'dark' | 'light'
 type SpotlightShape = 'circle' | 'beam'
@@ -126,6 +127,12 @@ export function useSpotlightCard(options: UseSpotlightCardOptions) {
     { deep: true }
   )
 
+  let onTick: ((deltaMs: number) => void) | null = null
+  const loop = useRafLoop({
+    onFrame: deltaMs => onTick?.(deltaMs),
+    maxDelta: 50
+  })
+
   onMounted(() => {
     const root = options.root.value
     const light = options.light.value
@@ -138,9 +145,6 @@ export function useSpotlightCard(options: UseSpotlightCardOptions) {
     const pointer = { x: 0, y: 0, active: false }
     const drawn = { light: '', edge: '', noise: '' }
     let focus: Element | null = null
-    let raf = 0
-    let last = 0
-    let alive = true
 
     const gradient = (s: EngineSettings, size: number, x: number, y: number, stops: string) => {
       if (s.shape === 'beam') {
@@ -174,12 +178,9 @@ export function useSpotlightCard(options: UseSpotlightCardOptions) {
       noise.style.opacity = String(state.presence * s.grain)
     }
 
-    const tick = (now: number) => {
-      raf = 0
-      if (!alive) return
+    onTick = (deltaMs: number) => {
       const s = settings
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
-      last = now
+      const dt = Math.min(0.05, Math.max(0.001, deltaMs / 1000))
       const rect = root.getBoundingClientRect()
       let tx = state.x
       let ty = state.y
@@ -219,13 +220,11 @@ export function useSpotlightCard(options: UseSpotlightCardOptions) {
       paint(s)
       const moving = Math.abs(tx - state.x) > 0.1 || Math.abs(ty - state.y) > 0.1
       const settled = !moving && state.presence === target && state.flare === press
-      if (!settled || (s.ambient && state.visible && !reduce)) raf = requestAnimationFrame(tick)
+      if (settled && !(s.ambient && state.visible && !reduce)) loop.stop()
     }
 
     const wake = () => {
-      if (raf || !alive) return
-      last = performance.now()
-      raf = requestAnimationFrame(tick)
+      loop.start()
     }
     wakeRef = wake
 
@@ -283,8 +282,8 @@ export function useSpotlightCard(options: UseSpotlightCardOptions) {
     wake()
 
     cleanup = () => {
-      alive = false
-      cancelAnimationFrame(raf)
+      onTick = null
+      loop.stop()
       observer.disconnect()
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)

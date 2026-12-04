@@ -83,6 +83,8 @@ export default defineConfig({
         { find: /^@motion-effects\/vue$/, replacement: `${VUE_SRC}/index.ts` },
         { find: /^@motion-effects\/vue\/icons$/, replacement: `${VUE_SRC}/icons/index.ts` },
         { find: /^@motion-effects\/vue\/lottie$/, replacement: `${VUE_SRC}/lottie/index.ts` },
+        { find: /^@motion-effects\/vue\/presets$/, replacement: `${VUE_SRC}/presets.ts` },
+        { find: /^@motion-effects\/vue\/resolver$/, replacement: `${VUE_SRC}/resolver.ts` },
         {
           find: /^@motion-effects\/vue\/components\/([\w.-]+)$/,
           replacement: `${VUE_SRC}/components/$1.vue`

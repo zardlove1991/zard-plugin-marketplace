@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { createRafLoop } from "./rafLoop";
 const FOLLOW = 30;
 const SETTLE = 16;
 const TUG = 2.4;
@@ -282,8 +283,6 @@ export function createShredderEngine(options: ShredderEngineOptions): ShredderEn
   };
   applyConfig(options);
   const sim = useRef({
-    raf: 0,
-    last: 0,
     t: 0,
     drag: null,
     feeds: [],
@@ -311,11 +310,21 @@ export function createShredderEngine(options: ShredderEngineOptions): ShredderEn
     x: (e.clientX - m.left) / m.k,
     y: (e.clientY - m.top) / m.k
   });
+  /* ---- 模拟的帧循环：拖拽、投喂、碎条还在飞的时候持续出帧，闲下来自己停 ---- */
+  let disposed = false;
+  const simLoop = createRafLoop({
+    onFrame: (delta) => {
+      try {
+        tick(delta);
+      } catch (err) {
+        simLoop.stop();
+        throw err;
+      }
+    }
+  });
+  // run() 会被事件和定时器反复调用：已经在跑就不重复排队
   const run = () => {
-    const s = sim.current;
-    if (s.raf) return;
-    s.last = performance.now();
-    s.raf = requestAnimationFrame(step);
+    if (!disposed) simLoop.start();
   };
   const later = (ms, fn) => {
     const s = sim.current;
@@ -609,17 +618,16 @@ export function createShredderEngine(options: ShredderEngineOptions): ShredderEn
     d.phase = "return";
     if (changed) c.onReorder?.(cfg.current.items);
   };
-  const tick = (now) => {
+  const tick = (delta) => {
     const s = sim.current;
     const c = cfg.current;
     const root = rootRef.current;
     const canvas = canvasRef.current;
     if (!root || !canvas) {
-      s.raf = 0;
+      simLoop.stop();
       return;
     }
-    const dt = clamp((now - s.last) / 1e3, 0, 0.05);
-    s.last = now;
+    const dt = clamp(delta / 1e3, 0, 0.05);
     s.t += dt;
     const m = metrics();
     const d = s.drag;
@@ -793,20 +801,7 @@ export function createShredderEngine(options: ShredderEngineOptions): ShredderEn
     if (slit) {
       slit.style.transform = pulling ? `translate(${Math.sin(s.t * 140) * 0.5}px, ${Math.cos(s.t * 97) * 0.35}px)` : "";
     }
-    if (s.drag || s.feeds.length || moving) {
-      s.raf = requestAnimationFrame(step);
-    } else {
-      s.raf = 0;
-    }
-  };
-  const step = (now) => {
-    const s = sim.current;
-    try {
-      tick(now);
-    } catch (err) {
-      s.raf = 0;
-      throw err;
-    }
+    if (!(s.drag || s.feeds.length || moving)) simLoop.stop();
   };
   const begin = (item, phase, e) => {
     const s = sim.current;
@@ -997,8 +992,8 @@ export function createShredderEngine(options: ShredderEngineOptions): ShredderEn
   useEffect(() => {
     const s = sim.current;
     return () => {
-      cancelAnimationFrame(s.raf);
-      s.raf = 0;
+      disposed = true;
+      simLoop.stop();
       s.timers.forEach((id) => clearTimeout(id));
       s.timers.clear();
     };
@@ -1054,7 +1049,7 @@ export function createShredderEngine(options: ShredderEngineOptions): ShredderEn
 
   return {
     sync(next) {
-      // 对齐 React 的 `cfg.current = {...}`：只改配置，不碰 sim / raf / 在途动画。
+      // 对齐 React 的 `cfg.current = {...}`：只改配置，不碰 sim / 帧循环 / 在途动画。
       // 关键：父级回传的 items 可能只是重排序，order 以引擎内部为准（React 的 order state）。
       sourceItems = next.items ?? [];
       sorted = buildSorted();

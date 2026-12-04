@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TerminalReplay from '../src/components/TerminalReplay.vue'
 import * as entry from '../src/index'
+import * as presets from '../src/presets'
 import { PROJECT_SETUP_SCRIPT } from '../src/composables/useTerminalReplay'
 import type { TerminalStep } from '../src/types'
 
@@ -60,9 +61,9 @@ async function playback(
 }
 
 describe('TerminalReplay', () => {
-  it('is exported from the package entry together with its default script', () => {
+  it('is exported from the package entry together with its default script in presets', () => {
     expect(entry.TerminalReplay).toBe(TerminalReplay)
-    expect(entry.PROJECT_SETUP_SCRIPT).toBe(PROJECT_SETUP_SCRIPT)
+    expect(presets.PROJECT_SETUP_SCRIPT).toBe(PROJECT_SETUP_SCRIPT)
   })
 
   it('renders the window chrome, title and prompt by default', () => {

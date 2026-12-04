@@ -4,6 +4,7 @@ import { prefersReducedMotion } from './usePrefersReducedMotion'
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
 import { advance, clamp, createPaperPath, finite, randomSource, spring } from './paperCrumplePhysics'
+import { useRafLoop } from './useRafLoop'
 
 export interface UsePaperCrumpleOptions {
   root: Ref<HTMLElement | null>
@@ -58,6 +59,10 @@ export function usePaperCrumple(options: UsePaperCrumpleOptions) {
   let doReset: (() => void) | null = null
   let doCancel: (() => void) | null = null
   let teardown: (() => void) | null = null
+
+  // 帧循环只有一个：start() 每次重建引擎时只换掉逐帧函数，循环本身随组件卸载自动停
+  let renderFrame: ((time: number) => void) | null = null
+  const loop = useRafLoop({ onFrame: (_delta, _elapsed, now) => renderFrame?.(now) })
 
   // 这里返回的是「值」：option 都是 () => T 的取值器，直接透传会让调用方拿到函数
   // （opts.releaseBehavior === 'stay' 永远为 false、opts.disabled 永远为真）
@@ -322,8 +327,7 @@ export function usePaperCrumple(options: UsePaperCrumpleOptions) {
       ready = false,
       inView = true,
       contextLost = false;
-    let frame = 0,
-      lastTime = 0,
+    let lastTime = 0,
       state = 'flat';
     const textures = new Set();
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -428,9 +432,13 @@ export function usePaperCrumple(options: UsePaperCrumpleOptions) {
       pointer.set((x / viewportWidth) * 2 - 1, 1 - (y / viewportHeight) * 2);
       raycaster.setFromCamera(pointer, camera);
     }
-    function render(time) {
-      frame = 0;
-      if (disposed || !ready || contextLost || !inView || document.hidden) return;
+    // time 是动画帧的时间戳。步长仍由 lastTime 自己算：第一次出帧、以及滚回视口 / 切回前台之后
+    // 的第一帧取 1/60，而自己停下再被唤醒时取「距上一帧的时间（封顶 40ms）」，两条路径不一样
+    renderFrame = time => {
+      if (disposed || !ready || contextLost || !inView || document.hidden) {
+        loop.stop();
+        return;
+      }
       const dt = lastTime ? Math.min(0.04, (time - lastTime) / 1000) : 1 / 60;
       lastTime = time;
       // 局部变量不能叫 opts：会遮蔽外层的 opts() 取值函数（TDZ）
@@ -476,11 +484,11 @@ export function usePaperCrumple(options: UsePaperCrumpleOptions) {
       }
       renderer.render(scene, camera);
       placeHitTarget();
-      if (moving) wake();
-    }
+      // 弹簧还在走就接着出帧，停稳了循环就停，等下一次 wake()
+      if (!moving) loop.stop();
+    };
     function wake() {
-      if (!frame && !disposed && ready && inView && !document.hidden && !contextLost)
-        frame = requestAnimationFrame(render);
+      if (!disposed && ready && inView && !document.hidden && !contextLost) loop.start();
     }
     function resize() {
       const rect = root.getBoundingClientRect();
@@ -805,7 +813,8 @@ export function usePaperCrumple(options: UsePaperCrumpleOptions) {
     }
     teardown = () => {
       disposed = true;
-      cancelAnimationFrame(frame);
+      loop.stop();
+      renderFrame = null;
       if (pointerId !== null && hit.hasPointerCapture(pointerId)) hit.releasePointerCapture(pointerId);
       observer.disconnect();
       intersectionObserver.disconnect();
