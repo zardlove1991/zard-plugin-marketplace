@@ -1,4 +1,5 @@
 import { computed, onUnmounted, ref, type CSSProperties, type Ref } from 'vue'
+import { useRafLoop } from './useRafLoop'
 
 /**
  * 轻量鼠标跟随 3D 倾斜（CSS 3D，零外部依赖）。
@@ -63,28 +64,29 @@ export function useCardTilt(options: CardTiltOptions = {}): CardTiltReturn {
   const currentY = ref(0)
   const isHovering = ref(false)
 
-  let rafId: number | null = null
   let el: HTMLElement | null = null
 
   function lerp(a: number, b: number, t: number) {
     return a + (b - a) * t
   }
 
-  function tick() {
-    currentX.value = lerp(currentX.value, targetX.value, follow)
-    currentY.value = lerp(currentY.value, targetY.value, follow)
-    if (Math.abs(currentX.value - targetX.value) < 0.05
-      && Math.abs(currentY.value - targetY.value) < 0.05) {
-      currentX.value = targetX.value
-      currentY.value = targetY.value
-      rafId = null
-      return
+  // lerp 跟随循环：收敛后自己停，鼠标移动再唤起；unbind / 组件卸载时停。
+  // follow 是普通数值选项（非取值器），直接当 lerp 系数用。
+  const loop = useRafLoop({
+    onFrame: () => {
+      currentX.value = lerp(currentX.value, targetX.value, follow)
+      currentY.value = lerp(currentY.value, targetY.value, follow)
+      if (Math.abs(currentX.value - targetX.value) < 0.05
+        && Math.abs(currentY.value - targetY.value) < 0.05) {
+        currentX.value = targetX.value
+        currentY.value = targetY.value
+        loop.stop()
+      }
     }
-    rafId = requestAnimationFrame(tick)
-  }
+  })
 
   function startLoop() {
-    if (rafId === null) rafId = requestAnimationFrame(tick)
+    loop.start()
   }
 
   function onMouseMove(e: MouseEvent) {
@@ -120,10 +122,7 @@ export function useCardTilt(options: CardTiltOptions = {}): CardTiltReturn {
       el.removeEventListener('mouseleave', onMouseLeave)
       el = null
     }
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId)
-      rafId = null
-    }
+    loop.stop()
   }
 
   onUnmounted(unbind)

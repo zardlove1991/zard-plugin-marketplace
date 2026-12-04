@@ -97,6 +97,11 @@ function auditGettersAsValues() {
   const found = []
   for (const file of walk(srcDir)) {
     const source = fs.readFileSync(file, 'utf8')
+    // 规则二是「类型被压制时」的兜底启发式：只查 @ts-nocheck 的移植引擎（它们把 option
+    // 一律写成取值器 () => T，tsc 查不了，靠这里抓「取值器被当值用」）。完整类型化的文件
+    // 由 vue-tsc 校验类型误用，且可能用普通值选项（如 useCardTilt 的 follow: number），
+    // 对它们套用「选项皆取值器」的假设会误报，故跳过。
+    if (!source.includes('@ts-nocheck')) continue
     const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
     const getters = new Set()
     const optionBindings = new Set()
