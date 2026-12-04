@@ -52,3 +52,9 @@ export type {
 // ─── GridMotion ───
 export { useGridMotion, fadeMask, toTile } from './composables/useGridMotion'
 export type { GridLayout, UseGridMotionOptions } from './composables/useGridMotion'
+
+// ─── 轻量卡片倾斜 ───
+// 放在 engines 而非 index：index 会加载全部组件 chunk（连带可选 peer），
+// 只想要 useCardTilt 的消费方走 engines 子路径即可零 peer 依赖。
+export { useCardTilt } from './composables/useCardTilt'
+export type { CardTiltOptions, CardTiltReturn } from './composables/useCardTilt'
