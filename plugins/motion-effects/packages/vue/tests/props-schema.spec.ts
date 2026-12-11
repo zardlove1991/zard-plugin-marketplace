@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-// @ts-expect-error docs 的 .mjs 清单没有配套类型声明
 import { PROP_SCHEMAS } from '../../../docs/.vitepress/data/props/index.mjs'
 
 type SchemaProp = {

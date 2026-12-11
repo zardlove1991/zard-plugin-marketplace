@@ -12,6 +12,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
     "noEmit": true,
+    "allowJs": true,
     "types": ["vitest/globals", "vite/client", "node"],
     "paths": {
       "@motion-effects/icons": ["../icons/src/index.ts"],
