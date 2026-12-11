@@ -8,6 +8,8 @@
  * 产物布局：
  *   dist/index.js              全部组件与公共 API
  *   dist/components/<Name>.js  单组件入口，供 @motion-effects/vue/components/<Name> 引用
+ *   dist/components/AnimatedIcon.js  图标组件再导出（来自 @motion-effects/icons）
+ *   dist/AnimatedIcon.css      从 icons 包复制来的图标样式，保持旧子路径可用
  *   dist/icons.js              图标层（Lottie 动效图标 + 静态图标）
  *   dist/lottie.js             Lottie 播放器内核
  *   dist/style.css             组件样式（sideEffects 指向这里）
@@ -37,6 +39,8 @@ const componentFiles = fs
 const entries = {
   index: path.join(srcDir, 'index.ts'),
   engines: path.join(srcDir, 'engines.ts'),
+  // AnimatedIcon 已改为 .ts 再导出，不在 .vue 通配里，显式加一个入口
+  'components/AnimatedIcon': path.join(srcDir, 'components', 'AnimatedIcon.ts'),
   icons: path.join(srcDir, 'icons', 'index.ts'),
   lottie: path.join(srcDir, 'lottie', 'index.ts'),
   presets: path.join(srcDir, 'presets.ts'),
@@ -81,6 +85,8 @@ await build({
     rollupOptions: {
       external: [
         'vue',
+        '@motion-effects/icons',
+        '@motion-effects/icons/lottie',
         '@vueuse/core',
         'motion-v',
         'three',
@@ -99,6 +105,18 @@ await build({
     }
   }
 })
+
+/* ---------- 3.5 复制图标样式 ---------- */
+
+// AnimatedIcon 的实现和样式都在 icons 包里，vue 包只是再导出。
+// 这里把 icons 的 CSS 复制到 dist，保证 @motion-effects/vue/components/AnimatedIcon.css 这个老入口仍可用。
+const iconsCss = path.join(pkgRoot, '..', 'icons', 'dist', 'AnimatedIcon.css')
+if (!fs.existsSync(iconsCss)) {
+  console.error('[build] ✗ 找不到 icons 构建产物 AnimatedIcon.css，请先构建 @motion-effects/icons')
+  process.exit(1)
+}
+fs.copyFileSync(iconsCss, path.join(distDir, 'AnimatedIcon.css'))
+console.log('[build] ✓ 复制 dist/AnimatedIcon.css（来自 icons 包）')
 
 /* ---------- 4. 聚合样式入口 ---------- */
 
@@ -171,6 +189,10 @@ const exportsMap = {
     types: './dist/types/engines.d.ts',
     import: './dist/engines.js'
   },
+  './components/AnimatedIcon': {
+    types: './dist/types/components/AnimatedIcon.d.ts',
+    import: './dist/components/AnimatedIcon.js'
+  },
   './components/*.css': './dist/*.css',
   './components/*': {
     types: './dist/types/components/*.vue.d.ts',
@@ -213,8 +235,11 @@ for (const file of [
   'dist/lottie.js',
   'dist/presets.js',
   'dist/resolver.js',
+  'dist/components/AnimatedIcon.js',
+  'dist/AnimatedIcon.css',
   'dist/style.css',
   'dist/types/index.d.ts',
+  'dist/types/components/AnimatedIcon.d.ts',
   'dist/types/presets.d.ts',
   'dist/types/resolver.d.ts'
 ]) {
@@ -224,9 +249,10 @@ for (const name of componentFiles) {
   if (!fs.existsSync(path.join(pkgRoot, `dist/components/${name}.js`))) {
     missing.push(`dist/components/${name}.js`)
   }
-  if (!fs.existsSync(path.join(pkgRoot, `dist/types/components/${name}.vue.d.ts`))) {
-    missing.push(`dist/types/components/${name}.vue.d.ts`)
-  }
+  const decl = name === 'AnimatedIcon'
+    ? `dist/types/components/${name}.d.ts`
+    : `dist/types/components/${name}.vue.d.ts`
+  if (!fs.existsSync(path.join(pkgRoot, decl))) missing.push(decl)
 }
 if (missing.length) {
   console.error('[build] ✗ 缺少产物：\n  ' + missing.join('\n  '))

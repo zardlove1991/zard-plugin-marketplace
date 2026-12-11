@@ -7,13 +7,14 @@
     "dev": "pnpm --filter motion-effects-docs dev",
     "build": "pnpm --filter motion-effects-docs build",
     "preview": "pnpm --filter motion-effects-docs preview",
-    "test": "pnpm --filter @motion-effects/vue test",
-    "typecheck": "pnpm --filter @motion-effects/vue typecheck",
-    "build:lib": "pnpm --filter @motion-effects/vue build",
-    "lint": "eslint packages/vue/src packages/vue/tests",
-    "lint:fix": "eslint --fix packages/vue/src packages/vue/tests",
-    "lint:pkg": "pnpm --filter @motion-effects/vue lint:pkg",
-    "check": "pnpm lint && pnpm test && pnpm typecheck && pnpm --filter @motion-effects/vue lint:identifiers && pnpm --filter @motion-effects/vue lint:raf && pnpm --filter @motion-effects/vue lint:icons"
+    "test": "pnpm --filter @motion-effects/icons test && pnpm --filter @motion-effects/vue test",
+    "typecheck": "pnpm --filter @motion-effects/icons typecheck && pnpm --filter @motion-effects/vue typecheck",
+    "build:lib": "pnpm --filter @motion-effects/icons build && pnpm --filter @motion-effects/vue build",
+    "lint": "eslint packages/icons/src packages/icons/tests packages/vue/src packages/vue/tests",
+    "lint:fix": "eslint --fix packages/icons/src packages/icons/tests packages/vue/src packages/vue/tests",
+    "lint:pkg": "pnpm --filter @motion-effects/icons lint:pkg && pnpm --filter @motion-effects/vue lint:pkg",
+    "check:pkg": "pnpm --filter @motion-effects/icons lint:pkg && pnpm --filter @motion-effects/vue lint:pkg",
+    "check": "pnpm lint && pnpm --filter @motion-effects/icons icons:check && pnpm test && pnpm typecheck && pnpm --filter @motion-effects/vue lint:identifiers && pnpm --filter @motion-effects/vue lint:raf && pnpm --filter @motion-effects/vue lint:icons"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

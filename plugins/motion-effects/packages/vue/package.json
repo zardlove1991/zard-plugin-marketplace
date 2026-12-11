@@ -51,6 +51,10 @@
       "types": "./dist/types/engines.d.ts",
       "import": "./dist/engines.js"
     },
+    "./components/AnimatedIcon": {
+      "types": "./dist/types/components/AnimatedIcon.d.ts",
+      "import": "./dist/components/AnimatedIcon.js"
+    },
     "./components/*.css": "./dist/*.css",
     "./components/*": {
       "types": "./dist/types/components/*.vue.d.ts",

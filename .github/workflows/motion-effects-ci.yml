@@ -45,3 +45,6 @@ jobs:
 
       - name: Build publishable library
         run: pnpm build:lib
+
+      - name: Check package metadata (publint)
+        run: pnpm check:pkg
