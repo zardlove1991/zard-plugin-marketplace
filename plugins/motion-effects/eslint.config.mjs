@@ -9,6 +9,7 @@ export default antfu({
     '**/.vitepress/cache/**',
     '**/.vitepress/dist/**',
     'docs/public/**',
+    'packages/icons/src/lottie/player.js',
     'packages/vue/src/icons/data/**',
     'packages/vue/src/lottie/player.js'
   ],
