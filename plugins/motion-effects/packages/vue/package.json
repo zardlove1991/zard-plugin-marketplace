@@ -59,6 +59,9 @@
     "./style.css": "./dist/style.css",
     "./package.json": "./package.json"
   },
+  "dependencies": {
+    "@motion-effects/icons": "workspace:^"
+  },
   "files": [
     "dist",
     "README.md"
@@ -113,6 +116,7 @@
   },
   "devDependencies": {
     "@hugeicons/core-free-icons": "^4.4.0",
+    "@types/node": "^22.10.0",
     "@hugeicons/vue": "^1.0.8",
     "@lucide/vue": "^1.79.0",
     "@types/three": "^0.180.0",

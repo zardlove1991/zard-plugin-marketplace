@@ -8,6 +8,7 @@ const base = process.env.DOCS_BASE || '/'
 // 包的 exports 指向 dist/（给使用者用）；文档站一律吃源码，
 // 这样 CI 不必先构建产物、本地改组件也能直接热更新。
 const VUE_SRC = fileURLToPath(new URL('../../packages/vue/src', import.meta.url))
+const ICONS_SRC = fileURLToPath(new URL('../../packages/icons/src', import.meta.url))
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -80,6 +81,10 @@ export default defineConfig({
   vite: {
     resolve: {
       alias: [
+        { find: /^@motion-effects\/icons$/, replacement: `${ICONS_SRC}/index.ts` },
+        { find: /^@motion-effects\/icons\/lottie$/, replacement: `${ICONS_SRC}/lottie/index.ts` },
+        { find: /^@motion-effects\/icons\/components\/AnimatedIcon$/, replacement: `${ICONS_SRC}/components/AnimatedIcon.vue` },
+        { find: /^@motion-effects\/vue\/components\/AnimatedIcon$/, replacement: `${VUE_SRC}/components/AnimatedIcon.ts` },
         { find: /^@motion-effects\/vue$/, replacement: `${VUE_SRC}/index.ts` },
         { find: /^@motion-effects\/vue\/icons$/, replacement: `${VUE_SRC}/icons/index.ts` },
         { find: /^@motion-effects\/vue\/lottie$/, replacement: `${VUE_SRC}/lottie/index.ts` },

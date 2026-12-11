@@ -36,7 +36,7 @@ import Lanyard from './components/Lanyard.vue'
 import CircularGallery from './components/CircularGallery.vue'
 import Stack from './components/Stack.vue'
 import GhostFibers from './components/GhostFibers.vue'
-import AnimatedIcon from './components/AnimatedIcon.vue'
+import { AnimatedIcon } from '@motion-effects/icons'
 
 export {
   HoldButton,
@@ -262,16 +262,16 @@ export type {
 export {
   loadAnimatedIcon,
   loadAnimatedIconCatalog
-} from './icons/registry'
+} from '@motion-effects/icons'
 export type {
   AnimatedIconCatalog,
   AnimatedIconData,
   AnimatedIconMeta
-} from './icons/registry'
+} from '@motion-effects/icons'
 export type {
   AnimatedIconInteraction,
   LottieAnimationData
-} from './lottie/player'
+} from '@motion-effects/icons'
 
 /** 轻量鼠标跟随倾斜（attach to any element，平台注入缝） */
 export { useCardTilt } from './composables/useCardTilt'

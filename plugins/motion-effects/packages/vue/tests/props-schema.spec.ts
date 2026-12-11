@@ -11,7 +11,14 @@ type SchemaProp = {
 }
 type Schema = { component: string; props: SchemaProp[] }
 
-const modules = import.meta.glob('../src/components/*.vue')
+// AnimatedIcon 已改成 .ts 再导出 @motion-effects/icons，按 key 提供统一的加载函数
+const loaders: Record<string, () => Promise<any>> = {
+  ...import.meta.glob('../src/components/*.vue'),
+  '../src/components/AnimatedIcon.vue': () =>
+    import('@motion-effects/icons').then(mod => ({ default: mod.AnimatedIcon }))
+}
+
+const loaderFor = (component: string) => loaders[`../src/components/${component}.vue`]
 
 /**
  * Vue 编译产物会带上 v-model 的 xxxModifiers、样式透传等框架胶水 prop，
@@ -74,14 +81,14 @@ describe('文档 props 清单 ⇄ 组件实现', () => {
   it('31 份清单都有对应的 Vue 组件', () => {
     expect(schemas).toHaveLength(31)
     for (const schema of schemas) {
-      expect(modules, `${schema.component} 没有对应的 .vue 文件`).toHaveProperty(
-        `../src/components/${schema.component}.vue`
+      expect(loaderFor(schema.component), `${schema.component} 没有对应的 .vue 文件`).toBeTypeOf(
+        'function'
       )
     }
   })
 
   it.each(schemas)('$component 的 props 与清单一致', async schema => {
-    const mod: any = await modules[`../src/components/${schema.component}.vue`]!()
+    const mod: any = await loaderFor(schema.component)!()
     const runtime: Record<string, any> = mod.default?.props ?? {}
     const runtimeNames = Object.keys(runtime)
 

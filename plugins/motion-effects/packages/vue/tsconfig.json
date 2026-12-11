@@ -12,7 +12,11 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vitest/globals", "vite/client"]
+    "types": ["vitest/globals", "vite/client", "node"],
+    "paths": {
+      "@motion-effects/icons": ["../icons/src/index.ts"],
+      "@motion-effects/icons/lottie": ["../icons/src/lottie/index.ts"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "vite.config.ts"]
 }
