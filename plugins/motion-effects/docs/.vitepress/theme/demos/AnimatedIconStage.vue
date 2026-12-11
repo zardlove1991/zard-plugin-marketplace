@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { AnimatedIcon, loadAnimatedIconCatalog, type AnimatedIconMeta } from '@motion-effects/vue'
+import { AnimatedIcon, loadAnimatedIconCatalog, type AnimatedIconMeta } from '@motion-effects/icons'
 import { pick, useValues } from '../composables/useValues'
 
 const values = useValues()

@@ -64,6 +64,8 @@ pnpm dev          # 构建前自动同步 demos/source 到 public/
 import { HoldButton, SpecularButton, SwipeRow, TerminalReplay } from '@motion-effects/vue'
 ```
 
+图标已拆成独立包 `@motion-effects/icons`（只依赖 Vue，可单独安装），见 `packages/icons/README.md`。
+
 组件是 workspace 源码包（未发布 npm），文档站对应详情页有「Vue 3 实装」live 预览。`ScrollLockedVideoHero` 在挂载期间会锁定页面滚动且不会自行解锁，所以它的预览放在 iframe 里；详情见 `packages/vue/README.md`。契约与限制见 `packages/vue/README.md`，测试：
 
 ```bash

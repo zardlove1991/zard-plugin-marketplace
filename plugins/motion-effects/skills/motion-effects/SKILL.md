@@ -26,6 +26,7 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 | `references/production-checklist.md` | 性能、无障碍、SSR、降级、隐私、交付验收清单 |
 | `assets/react/components/ui/` | React 源码（JSX/TSX；部分带同名 CSS，少数用 Tailwind/内联样式）——移植的**唯一真源** |
 | npm 包 `@motion-effects/vue` | **Vue 3 默认接入方式**：35 个已移植组件（含 Vitest）、`/icons`、`/lottie`、`/components/*` 子路径与 `style.css`；安装、可选 peer、子路径用法见 `../../packages/vue/README.md` |
+| npm 包 `@motion-effects/icons` | **图标独立包**：300 个 Lottie 微动画图标 + `AnimatedIcon` + Lottie 播放器，仅依赖 Vue、按需加载，可单独安装；见 `../../packages/icons/README.md` |
 | `../../packages/vue/src/` | 同一批组件的源码（`src/components/*.vue` + `composables/` + 同名 `.css`）：**仅在复制/改造时**读它 |
 | `assets/react/lib/utils.ts` | `cn()` 工具（仅 logo reveal 需要） |
 | `assets/demos/*.html` | 35 个独立演示（vanilla），用于对照与原型 |

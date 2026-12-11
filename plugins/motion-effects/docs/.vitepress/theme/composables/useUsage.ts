@@ -62,6 +62,7 @@ export interface UsageOptions {
   schema: {
     component: string
     import?: string
+    package?: string
     slot?: string | null
     props: PropDef[]
     events?: { name: string; args?: string; desc: string }[]
@@ -82,7 +83,7 @@ export function useUsage({ schema, values, all }: UsageOptions) {
     )
     const out: Tok[][] = [
       [kw(SCRIPT_OPEN), plain(' setup'), kw('>')],
-      [kw('import'), plain(` ${schema.component} `), kw('from'), str(` '@motion-effects/vue/components/${schema.component}'`)],
+      [kw('import'), plain(` ${schema.component} `), kw('from'), str(` '${schema.package ?? '@motion-effects/vue'}/components/${schema.component}'`)],
       [kw(SCRIPT_CLOSE)],
       [],
       [kw(TEMPLATE_OPEN)]

@@ -18,6 +18,10 @@ interface Effect {
 interface Schema {
   component: string
   deps: string[]
+  /** 已拆包的组件用独立包名；其余回落到 @motion-effects/vue */
+  package?: string
+  sourcePath?: string
+  styleImport?: string
   slot?: string | null
   props: PropDef[]
   events?: { name: string; args?: string; desc: string }[]
@@ -42,14 +46,18 @@ const OPTIONAL_PEERS = new Set(['three', 'gsap', '@fontsource-variable/manrope']
 /** deps 里可能混着说明性条目（如「Lottie 数据」），只有真正的包名才拼进命令 */
 const PKG_NAME = /^(@[\w.-]+\/)?[\w.-]+$/
 
+const packageName = computed(() => props.schema?.package ?? '@motion-effects/vue')
+const styleImport = computed(() => props.schema?.styleImport ?? '@motion-effects/vue/style.css')
+
 /** 命令行：装发布包（推荐）+ 复制源码时的自装依赖 */
 const installLines = computed(() => {
-  const deps = (props.schema?.deps ?? []).filter(dep => PKG_NAME.test(dep))
+  // 包名本身已经在安装命令里，别再当成「复制源码要自装的依赖」重复打印一行
+  const deps = (props.schema?.deps ?? []).filter(dep => PKG_NAME.test(dep) && dep !== packageName.value)
   const optionalPeers = deps.filter(dep => OPTIONAL_PEERS.has(dep))
   const requiredDeps = deps.filter(dep => !OPTIONAL_PEERS.has(dep))
   const lines: [string, string][] = [
     ['# 装发布包（推荐）', ''],
-    ['pnpm add', ' @motion-effects/vue']
+    ['pnpm add', ` ${packageName.value}`]
   ]
   if (optionalPeers.length) {
     lines.push(['# 该组件还要可选 peer，用到才装', ''], ['pnpm add', ` ${optionalPeers.join(' ')}`])
@@ -72,11 +80,10 @@ const usageText = computed(() => (usage ? usage.text.value : ''))
 /* ---------- 源码链接 ---------- */
 
 const PLUGIN = `${REPO}/blob/main/plugins/motion-effects`
-const vueSource = props.schema
-  ? `${PLUGIN}/packages/vue/src/components/${props.schema.component}.vue`
-  : null
+const sourcePath = props.schema?.sourcePath ?? `packages/vue/src/components/${props.schema?.component}.vue`
+const vueSource = props.schema ? `${PLUGIN}/${sourcePath}` : null
 const links = [
-  vueSource && { href: vueSource, label: 'Vue 组件源码', meta: `${props.schema?.component}.vue`, external: true },
+  vueSource && { href: vueSource, label: 'Vue 组件源码', meta: sourcePath.split('/').pop() ?? sourcePath, external: true },
   { href: `${PLUGIN}/skills/motion-effects/assets/${props.effect.source}`, label: 'React 原件', meta: props.effect.source.replace(/^react\/components\/ui\//, ''), external: true },
   { href: withBase(`/demos/${props.effect.demo}`), label: 'vanilla 演示', meta: `demos/${props.effect.demo}`, external: false },
   { href: `${PLUGIN}/skills/motion-effects/references/catalog.md`, label: '选型与移植要点', meta: 'catalog.md', external: true }
@@ -100,11 +107,11 @@ const links = [
       </header>
       <div class="fx-panel__body">
         <p class="fx-prose">
-          组件已发布到 npm（<code>@motion-effects/vue</code>），<code>pnpm add</code> 之后直接用；样式要
-          <code>import '@motion-effects/vue/style.css'</code> 引一次，产物里的 CSS 不会随 JS 自动注入。
+          组件已发布到 npm（<code>{{ packageName }}</code>），<code>pnpm add</code> 之后直接用；样式要
+          <code>import '{{ styleImport }}'</code> 引一次，产物里的 CSS 不会随 JS 自动注入。
           需要改组件内部实现、或项目不能加依赖时，再把
           <code v-if="vueSource"
-            ><a :href="vueSource" target="_blank" rel="noopener">{{ schema?.component }}.vue</a></code
+            ><a :href="vueSource" target="_blank" rel="noopener">{{ sourcePath.split('/').pop() }}</a></code
           >
           <template v-if="schema?.deps.length"> 和它依赖的 composable、CSS 一起复制进项目。</template>
           <template v-else> 和它用到的 composable、CSS 一起复制进项目即可，没有额外依赖。</template>

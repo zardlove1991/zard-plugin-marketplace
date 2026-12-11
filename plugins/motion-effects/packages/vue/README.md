@@ -52,6 +52,8 @@
 npm install @motion-effects/vue
 ```
 
+图标可单独安装：`npm i @motion-effects/icons`；只装了 `@motion-effects/vue` 时用 `@motion-effects/vue/icons`，pnpm 项目想直接写 `@motion-effects/icons` 需要显式安装。
+
 `vue`（≥3.5）与 `@vueuse/core` 是必需 peer。其余重型依赖都是**可选 peer，不随包安装**——只装你要用的组件需要的那几个：
 
 | 可选 peer | 需要它的组件 / 入口 |
@@ -642,6 +644,8 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 - `prefers-reduced-motion` 下不做 3D 侧倾、直接落位
 
 ### AnimatedIcon
+
+也可单独安装 `@motion-effects/icons`（只依赖 Vue，不需要特效库的可选 peer）。
 
 - props：`name`（注册表里的 kebab-case 名，如 `heart`）、`interaction`（`hover-replay` / `hover` / `hover-loop` / `click-replay` / `click-toggle` / `loop`，留空用图标自带的那种）、`active`（受控状态，仅 `click-toggle`）、`size`（`24`）、`speed`（`1`）、`strokeColor`、`fillColor`、`loop`、`autoplay`、`ariaLabel`、`className`
 - 事件：`toggle`（`click-toggle` 切换时带布尔值）、`complete`（动画播完）

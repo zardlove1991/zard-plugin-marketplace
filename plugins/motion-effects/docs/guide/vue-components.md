@@ -38,7 +38,7 @@
 | `CircularGallery` | [环形画廊](/effects/circular-gallery) | `packages/vue/tests/circular-gallery.spec.ts` |
 | `Stack` | [卡片堆](/effects/stack) | `packages/vue/tests/stack.spec.ts` |
 | `GhostFibers` | [幽灵光纤](/effects/ghost-fibers) | `packages/vue/tests/ghost-fibers.spec.ts` |
-| `AnimatedIcon` | [微动画图标](/effects/animated-icon) | `packages/vue/tests/animated-icon.spec.ts` |
+| `AnimatedIcon` | [微动画图标](/effects/animated-icon) | `packages/icons/tests/animated-icon.spec.ts` |
 
 `ScrollLockedVideoHero` 会锁定所在页面的滚动，`GlassyDashboard` 是整屏工作区，`SplashCursor` 会铺满整个视口跟随光标，`Shredder` 需要一个固定宽度的父容器，四者的预览都放在 iframe 里；iframe 里跑的仍是同一个真实组件。
 
@@ -83,10 +83,12 @@ import type { SwipeAction } from '@motion-effects/vue'
 
 也可以按组件子路径引入（**默认导出**），便于 tree-shaking，样式按组件引入：
 
+图标可单独安装：`npm i @motion-effects/icons`；只装了 `@motion-effects/vue` 时用 `@motion-effects/vue/icons`，pnpm 项目想直接写 `@motion-effects/icons` 需要显式安装。
+
 ```ts
 import HoldButton from '@motion-effects/vue/components/HoldButton'
 import '@motion-effects/vue/components/HoldButton.css'
-import { AnimatedIcon } from '@motion-effects/vue/icons'
+import { AnimatedIcon } from '@motion-effects/icons'
 ```
 
 或用 `unplugin-vue-components` 自动按需引入（解析器默认按组件附带 CSS）：

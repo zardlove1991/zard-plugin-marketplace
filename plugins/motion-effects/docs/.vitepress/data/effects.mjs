@@ -250,7 +250,7 @@ export const EFFECTS = [
   {
     id: 'animated-icon', name: 'AnimatedIcon', zh: '微动画图标', cat: '操作与反馈', vue: 'mid', vueReady: true, height: 620,
     desc: '300 个 Lottie 微动画图标：悬停、点击、循环的交互由图标自带，支持受控状态、主题色、速度与减少动态效果。',
-    deps: ['Lottie 数据'], demo: 'animated-icon.html', source: 'react/components/ui/AnimatedIcon.jsx',
+    deps: ['@motion-effects/icons'], demo: 'animated-icon.html', source: 'react/components/ui/AnimatedIcon.jsx',
     props: ['name', 'interaction', 'active', 'size', 'speed', 'strokeColor / fillColor', 'loop / autoplay', 'ariaLabel'],
     note: '图标数据来自 useAnimations（MIT，代码与动画都覆盖，署名非必需）；Vue 侧把上游与 React 无关的播放器内核（矩阵 / 贝塞尔 / 形状渲染）vendored 进来，不依赖 lottie-web，播放器本身约 8 kB gzip，300 个图标按需动态加载，单个约 2.7 KB。交互有 6 种：loop / click-toggle / click-replay / hover / hover-loop / hover-replay，不传 interaction 就用图标自带的那种。主题色走 CSS 变量 --mi-stroke / --mi-fill，默认继承文字颜色。prefers-reduced-motion 下不自动循环播放，交互切换直接跳到末态。Vue 实装比 React 原件多一个 active 受控属性与 toggle 事件。'
   },

@@ -16,7 +16,11 @@ const interactionOptions = [
 
 export default {
   component: 'AnimatedIcon',
-  deps: ['Lottie 数据'],
+  deps: ['@motion-effects/icons'],
+  // 已拆成独立包：安装命令、用法片段、源码链接按这三项覆盖，其余组件回落到 @motion-effects/vue
+  package: '@motion-effects/icons',
+  sourcePath: 'packages/icons/src/components/AnimatedIcon.vue',
+  styleImport: '@motion-effects/icons/style.css',
   slot: '',
   // 中文显示名：面板与属性表用它，prop.name 仍是真实属性名
   labels: {
