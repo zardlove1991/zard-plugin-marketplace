@@ -1,0 +1,37 @@
+{
+  "name": "@motion-effects/icons-data",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "300 个 useAnimations Lottie 微动画图标原始数据（构建期数据源，不用于运行时）",
+  "license": "MIT",
+  "keywords": [
+    "lottie",
+    "animated-icons",
+    "micro-interaction",
+    "useanimations"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zardlove1991/zard-plugin-marketplace.git",
+    "directory": "plugins/motion-effects/packages/icons-data"
+  },
+  "homepage": "https://zardlove1991.github.io/zard-plugin-marketplace/effects/animated-icon",
+  "bugs": {
+    "url": "https://github.com/zardlove1991/zard-plugin-marketplace/issues"
+  },
+  "exports": {
+    "./data/*.json": "./data/*.json",
+    "./catalog.json": "./catalog.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "data",
+    "catalog.json",
+    "README.md",
+    "ATTRIBUTION.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
+}
