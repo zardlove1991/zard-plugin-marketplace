@@ -55,11 +55,13 @@ jobs:
       - name: Build publishable library
         run: pnpm build:lib
 
+      - name: Check package metadata (publint)
+        run: pnpm check:pkg
+
       - name: Read package version
         id: pkg
-        working-directory: plugins/motion-effects/packages/vue
         run: |
-          VERSION="$(node -p "require('./package.json').version")"
+          VERSION="$(node -p "require('./packages/vue/package.json').version")"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if npm view "@motion-effects/vue@$VERSION" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
@@ -71,7 +73,12 @@ jobs:
       - name: Use npm with trusted publishing support
         run: npm install --global npm@11.15.0
 
+      - name: Pack vue
+        run: pnpm --filter @motion-effects/vue pack --pack-destination .
+
+      - name: Check packed dependencies
+        run: node packages/vue/scripts/check-packed-deps.mjs ./motion-effects-vue-${{ steps.pkg.outputs.version }}.tgz
+
       - name: Publish to npm
         if: steps.pkg.outputs.published == 'false'
-        working-directory: plugins/motion-effects/packages/vue
-        run: npm publish --registry=https://registry.npmjs.org --access public
+        run: npm publish ./motion-effects-vue-${{ steps.pkg.outputs.version }}.tgz --registry=https://registry.npmjs.org --access public

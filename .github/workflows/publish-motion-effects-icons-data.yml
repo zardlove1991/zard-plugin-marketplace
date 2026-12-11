@@ -1,0 +1,78 @@
+name: Publish Motion Effects Icons Data
+
+on:
+  push:
+    tags:
+      - 'motion-effects-icons-data-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-motion-effects-icons-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: plugins/motion-effects
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/motion-effects-icons-data-v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#motion-effects-icons-data-v}"
+          PKG_VERSION="$(node -p "require('./packages/icons-data/package.json').version")"
+          echo "tag=$TAG_VERSION package=$PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag version ($TAG_VERSION) does not match packages/icons-data/package.json ($PKG_VERSION)"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check (tests / types / props / identifiers / icons)
+        run: pnpm check
+
+      - name: Read package version
+        id: pkg
+        run: |
+          VERSION="$(node -p "require('./packages/icons-data/package.json').version")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if npm view "@motion-effects/icons-data@$VERSION" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "Version $VERSION is already on npm; publish will be skipped."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Use npm with trusted publishing support
+        run: npm install --global npm@11.15.0
+
+      - name: Pack icons-data
+        run: pnpm --filter @motion-effects/icons-data pack --pack-destination .
+
+      - name: Check packed dependencies
+        run: node packages/vue/scripts/check-packed-deps.mjs ./motion-effects-icons-data-${{ steps.pkg.outputs.version }}.tgz
+
+      - name: Publish to npm
+        if: steps.pkg.outputs.published == 'false'
+        run: npm publish ./motion-effects-icons-data-${{ steps.pkg.outputs.version }}.tgz --registry=https://registry.npmjs.org --access public
