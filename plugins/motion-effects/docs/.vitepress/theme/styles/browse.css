@@ -21,7 +21,7 @@
   font-size: clamp(30px, 3.6vw, 40px);
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.03em;
+  letter-spacing: var(--me-tracking-display);
   color: var(--me-text-1);
 }
 

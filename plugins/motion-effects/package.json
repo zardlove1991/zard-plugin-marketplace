@@ -7,7 +7,7 @@
     "dev": "pnpm --filter motion-effects-docs dev",
     "build": "pnpm --filter motion-effects-docs build",
     "preview": "pnpm --filter motion-effects-docs preview",
-    "test": "pnpm --filter @motion-effects/icons test && pnpm --filter @motion-effects/vue test",
+    "test": "pnpm --filter @motion-effects/icons test && pnpm --filter @motion-effects/vue test && pnpm --filter motion-effects-docs test",
     "typecheck": "pnpm --filter @motion-effects/icons typecheck && pnpm --filter @motion-effects/vue typecheck",
     "build:lib": "pnpm --filter @motion-effects/icons build && pnpm --filter @motion-effects/vue build",
     "lint": "eslint packages/icons/src packages/icons/tests packages/vue/src packages/vue/tests",

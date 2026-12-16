@@ -54,4 +54,11 @@ export default antfu({
     'e18e/prefer-includes': 'off',
     'unused-imports/no-unused-vars': 'warn'
   }
+},
+{
+  files: ['docs/tests/**/*.mjs'],
+  rules: {
+    // 文档站的测试用 Node 自带的 node:test（不另装 vitest）。它没有全局的 test，必须 import
+    'test/no-import-node-test': 'off'
+  }
 })

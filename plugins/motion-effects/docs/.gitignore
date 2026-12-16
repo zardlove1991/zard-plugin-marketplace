@@ -5,4 +5,10 @@ node_modules/
 # 构建期由 scripts/sync-assets.mjs 生成
 public/demos/
 public/source/
-public/gallery.html.vitepress/.temp/
+public/gallery.html
+
+# 构建期由 scripts/build-sketch-index.mjs 生成
+public/sketch-index.bin
+
+.vitepress/.temp/
+

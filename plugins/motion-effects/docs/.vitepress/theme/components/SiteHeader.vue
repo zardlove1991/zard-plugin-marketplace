@@ -54,6 +54,13 @@ function openSearch() {
         </a>
         <a
           class="shell__nav-link"
+          :class="{ 'is-active': route.path.startsWith(withBase('/icons')) }"
+          :href="href('/icons/')"
+        >
+          图标
+        </a>
+        <a
+          class="shell__nav-link"
           :class="{ 'is-active': route.path.startsWith(withBase('/guide')) }"
           :href="href('/guide/')"
         >

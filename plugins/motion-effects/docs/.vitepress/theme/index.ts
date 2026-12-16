@@ -3,6 +3,7 @@ import { VPBadge } from 'vitepress/theme-without-fonts'
 import Layout from './Layout.vue'
 import BrowsePage from './components/BrowsePage.vue'
 import LandingPage from './components/LandingPage.vue'
+import IconsPage from './components/icons/IconsPage.vue'
 import EffectPage from './components/effect/EffectPage.vue'
 import GlassyDashboardLive from './components/GlassyDashboardLive.vue'
 import SplashCursorLive from './components/SplashCursorLive.vue'
@@ -22,6 +23,7 @@ import './styles/shell.css'
 import './styles/browse.css'
 import './styles/landing.css'
 import './styles/effect.css'
+import './styles/icons.css'
 
 export default {
   Layout,
@@ -29,6 +31,7 @@ export default {
     app.component('Badge', VPBadge)
     app.component('BrowsePage', BrowsePage)
     app.component('LandingPage', LandingPage)
+    app.component('IconsPage', IconsPage)
     app.component('EffectPage', EffectPage)
     // 需要独占文档的实时预览页（docs/live/*.md）
     app.component('GlassyDashboardLive', GlassyDashboardLive)

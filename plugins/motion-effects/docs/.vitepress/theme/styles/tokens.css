@@ -43,6 +43,9 @@
   --me-font-display: 'Syne Variable', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
   --me-font-ui: 'Manrope Variable', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
   --me-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* 展示字 Syne 的字身宽、字距本来就紧，再往里收到 -0.03em 以下字母会互相顶住，看起来像被挤压。
+     所有 Syne 标题（含中英混排的标题）统一取这一个值，要松要紧只改这里。 */
+  --me-tracking-display: -0.01em;
 
   /* ---------- shape ---------- */
   --me-r-sm: 8px;

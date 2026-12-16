@@ -83,13 +83,13 @@ import type { SwipeAction } from '@motion-effects/vue'
 
 也可以按组件子路径引入（**默认导出**），便于 tree-shaking，样式按组件引入：
 
-图标可单独安装：`npm i @motion-effects/icons`；只装了 `@motion-effects/vue` 时用 `@motion-effects/vue/icons`，pnpm 项目想直接写 `@motion-effects/icons` 需要显式安装。
-
 ```ts
 import HoldButton from '@motion-effects/vue/components/HoldButton'
 import '@motion-effects/vue/components/HoldButton.css'
 import { AnimatedIcon } from '@motion-effects/icons'
 ```
+
+图标可单独安装：`npm i @motion-effects/icons`；只装了 `@motion-effects/vue` 时用 `@motion-effects/vue/icons`，pnpm 项目想直接写 `@motion-effects/icons` 需要显式安装。全部 300 个图标、安装步骤和可复制的用法见[图标库](/icons/)；记不住名字的话，那一页可以画几笔按形状找。
 
 或用 `unplugin-vue-components` 自动按需引入（解析器默认按组件附带 CSS）：
 

@@ -17,6 +17,7 @@ const { category, query, ALL } = useNavFilter()
 
 const browsePath = withBase('/effects/')
 const onBrowse = computed(() => route.path === browsePath)
+const onIcons = computed(() => route.path.startsWith(withBase('/icons')))
 const onGuide = computed(() => route.path.startsWith(withBase('/guide')))
 
 function effectPath(id: string) {
@@ -61,6 +62,11 @@ const placeholder = computed(() => `过滤 ${EFFECTS.length} 个组件…`)
     <a class="sidebar__browse" :class="{ 'is-active': onBrowse }" :href="href('/effects/')">
       <MeIcon name="grid" :size="16" />
       <span>浏览全部组件</span>
+    </a>
+    <!-- 图标库是独立的包，不混在下面的特效清单里 -->
+    <a class="sidebar__browse sidebar__browse--icons" :class="{ 'is-active': onIcons }" :href="href('/icons/')">
+      <MeIcon name="sparkle" :size="16" />
+      <span>图标库</span>
     </a>
 
     <div class="sidebar__rail" role="group" aria-label="按分类筛选">

@@ -10,19 +10,23 @@
   "scripts": {
     "sync": "node scripts/sync-assets.mjs",
     "previews": "node scripts/record-previews.mjs",
-    "dev": "node scripts/sync-assets.mjs && vitepress dev --port 37717",
-    "build": "node scripts/sync-assets.mjs && vitepress build",
-    "preview": "vitepress preview"
+    "icons:index": "node scripts/build-sketch-index.mjs",
+    "dev": "node scripts/sync-assets.mjs && node scripts/build-sketch-index.mjs && vitepress dev --port 37717",
+    "build": "node scripts/sync-assets.mjs && node scripts/build-sketch-index.mjs && vitepress build",
+    "preview": "vitepress preview",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@motion-effects/icons": "workspace:*",
     "@motion-effects/icons-data": "workspace:*",
-    "@motion-effects/vue": "workspace:*"
+    "@motion-effects/vue": "workspace:*",
+    "sketch-svg-match": "^0.1.1"
   },
   "devDependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
     "@fontsource-variable/syne": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
+    "jsdom": "^31.0.1",
     "playwright-core": "^1.65.1",
     "vitepress": "^1.6.4"
   }

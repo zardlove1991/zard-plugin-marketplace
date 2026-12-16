@@ -1,0 +1,676 @@
+/* ============================================================
+   Motion Effects · icons
+   图标库页面（/icons/）与首页「图标库」区块。安装窗口复用 landing.css 的 .studio。
+   ============================================================ */
+
+.icons {
+  padding-top: 4px;
+}
+
+/* ---------- 安装 ---------- */
+
+.icon-install {
+  margin-bottom: 28px;
+}
+
+.icon-install__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.icon-install--stack .icon-install__grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.icon-install__hint {
+  margin: 0;
+  padding: 12px 18px 0;
+  color: var(--me-text-3);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* 行号计数器默认是整页共用的：每个窗口自己复位，放不下时折行而不是出横向滚动 */
+.icon-install .studio__code {
+  counter-reset: line;
+}
+
+.icon-install .studio__line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.icon-install__cmd .studio__line::before {
+  display: none;
+}
+
+.icon-pm {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--me-r-pill);
+  background: var(--me-ghost);
+}
+
+.icon-pm button {
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--me-r-pill);
+  background: transparent;
+  color: var(--me-text-3);
+  font-family: var(--me-font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.icon-pm button:hover {
+  color: var(--me-text-1);
+}
+
+.icon-pm button[aria-pressed='true'] {
+  background: var(--me-ghost-hover);
+  color: var(--me-text-1);
+}
+
+.icon-install__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 14px 0 0;
+  color: var(--me-text-3);
+  font-size: 12.5px;
+}
+
+.icon-install__links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--me-text-2);
+}
+
+.icon-install__links a:hover {
+  color: var(--me-lime);
+}
+
+/* ---------- 浏览 ---------- */
+
+/* 工具栏横跨整行，下面才是「网格 + 详情」 */
+.icon-browser {
+  display: grid;
+  grid-template-areas:
+    'toolbar toolbar'
+    'results detail';
+  grid-template-columns: minmax(0, 1fr) 304px;
+  column-gap: 18px;
+  align-items: start;
+  /* 画图时网格会被换成按相似度排的候选。别让浏览器拿格子当滚动锚点，
+     否则列表一重排，它会为了把锚点留在原位而挪动整个页面（手机上会跳近 100px） */
+  overflow-anchor: none;
+}
+
+/* 详情是吸顶的，工具栏就不再吸顶，免得两层叠在一起 */
+.icon-browser__toolbar {
+  position: static;
+  grid-area: toolbar;
+}
+
+.icon-browser__results {
+  grid-area: results;
+  min-width: 0;
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.icon-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 6px 12px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-md);
+  background: var(--me-panel);
+  color: var(--me-text-2);
+  cursor: pointer;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease),
+    transform var(--me-dur) var(--me-ease);
+}
+
+.icon-tile:hover {
+  border-color: var(--me-lime-line);
+  background: var(--me-panel-2);
+  color: var(--me-text-1);
+  transform: translateY(-2px);
+}
+
+.icon-tile.is-active {
+  border-color: var(--me-lime);
+  background: var(--me-lime-soft);
+  color: var(--me-lime);
+}
+
+/* 播放器挂上之前的占位 */
+.icon-tile__ph {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--me-ghost-hover);
+}
+
+.icon-tile__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--me-text-3);
+  font-family: var(--me-font-mono);
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-tile.is-active .icon-tile__name {
+  color: inherit;
+}
+
+/* 首页的示例：只演示，不选中 */
+.icon-tile--static {
+  flex: none;
+  width: 72px;
+  cursor: default;
+}
+
+.icon-tile--static:active {
+  transform: none;
+}
+
+/* 画图搜索：右上角的相似度（0–100） */
+.icon-tile__score {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: var(--me-r-pill);
+  background: var(--me-ghost-hover);
+  color: var(--me-text-3);
+  font-family: var(--me-font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  transition:
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+/* 选中的那个格子，数字跟着亮起来 */
+.icon-tile.is-active .icon-tile__score {
+  background: var(--me-lime);
+  color: var(--me-lime-ink);
+}
+
+/* 形状差得比较远的候选压暗，目光先落在像的那几个上；指上去再亮起来 */
+.icon-tile.is-dim {
+  opacity: 0.4;
+}
+
+.icon-tile.is-dim:hover,
+.icon-tile.is-dim:focus-visible {
+  opacity: 1;
+}
+
+/* ---------- 详情 ---------- */
+
+.icon-detail {
+  position: sticky;
+  top: calc(var(--me-header-h) + 18px);
+  grid-area: detail;
+  padding: 16px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-lg);
+  background: var(--me-panel);
+}
+
+/* 用 grid-area 排版：窄屏只换模板，就能把交互下拉挪到预览旁边 */
+.icon-detail__layout {
+  display: grid;
+  grid-template-areas:
+    'stage meta'
+    'interaction interaction'
+    'sizes sizes'
+    'code code'
+    'keywords keywords';
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px 14px;
+  align-items: center;
+}
+
+.icon-detail__stage {
+  display: grid;
+  grid-area: stage;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-md);
+  background: var(--me-sunk);
+  color: var(--me-lime);
+}
+
+.icon-detail__meta {
+  grid-area: meta;
+  min-width: 0;
+}
+
+.icon-detail__name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--me-text-1);
+  font-family: var(--me-font-mono);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.icon-detail__name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-detail__title {
+  margin: 4px 0 0;
+  color: var(--me-text-3);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.icon-detail__copy {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--me-text-3);
+  cursor: pointer;
+  transition:
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.icon-detail__copy:hover {
+  background: var(--me-ghost-hover);
+  color: var(--me-text-1);
+}
+
+/* 两个控件各占一行：面板只有 300px 宽，并排放不下「图标自带 · hover-replay」这样的选项 */
+.icon-detail__field--interaction {
+  grid-area: interaction;
+}
+
+.icon-detail__field--sizes {
+  grid-area: sizes;
+}
+
+.icon-detail__field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.icon-detail__field > span {
+  color: var(--me-text-3);
+  font-size: 11.5px;
+}
+
+.icon-detail__field .browse__sort {
+  width: 100%;
+  height: 32px;
+}
+
+.icon-detail__sizes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.icon-detail__sizes button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-pill);
+  background: transparent;
+  color: var(--me-text-2);
+  font-family: var(--me-font-mono);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.icon-detail__sizes button:hover {
+  border-color: var(--me-line-strong);
+  color: var(--me-text-1);
+}
+
+.icon-detail__sizes button[aria-pressed='true'] {
+  border-color: var(--me-lime);
+  background: var(--me-lime);
+  color: var(--me-lime-ink);
+}
+
+/* 名字长时代码会折行，所以复制按钮单独占一行放右下，不和代码抢宽度 */
+.icon-detail__code {
+  display: grid;
+  grid-area: code;
+  gap: 4px;
+  padding: 8px 8px 6px 12px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-md);
+  background: var(--me-sunk);
+}
+
+.icon-detail__code code {
+  color: var(--me-lime-hi);
+  font-family: var(--me-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.icon-detail__copy--code {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: end;
+  width: auto;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.icon-detail__keywords {
+  grid-area: keywords;
+  margin: 0;
+  color: var(--me-text-3);
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 画图搜索 ---------- */
+
+/* 画图模式的开关在工具栏最右边，和分类隔开 */
+.icon-browser__sketch {
+  flex: none;
+  margin-left: auto;
+  color: var(--me-text-1);
+}
+
+.icon-browser__sketch:hover {
+  border-color: var(--me-lime-line);
+}
+
+.icon-browser__sketch[aria-pressed='true'] {
+  border-color: var(--me-lime);
+  background: var(--me-lime-soft);
+  color: var(--me-lime);
+}
+
+/* 画图模式下顶替右侧的详情面板，同样吸顶 */
+.icon-sketch {
+  position: sticky;
+  top: calc(var(--me-header-h) + 18px);
+  grid-area: detail;
+  padding: 16px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-lg);
+  background: var(--me-panel);
+}
+
+.icon-sketch__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.icon-sketch__title {
+  margin: 0;
+  color: var(--me-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.icon-sketch__exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--me-r-pill);
+  background: transparent;
+  color: var(--me-text-3);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.icon-sketch__exit:hover {
+  background: var(--me-ghost-hover);
+  color: var(--me-text-1);
+}
+
+.sketch-pad {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px dashed var(--me-line-strong);
+  border-radius: var(--me-r-md);
+  background: var(--me-sunk);
+}
+
+/* touch-action: none：手指在板上画的时候页面不跟着滚 */
+.sketch-pad__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--me-text-1);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sketch-pad.is-disabled .sketch-pad__canvas {
+  cursor: wait;
+}
+
+.sketch-pad__hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  color: var(--me-text-3);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+}
+
+.icon-sketch__note {
+  min-height: 19px;
+  margin: 10px 0 0;
+  color: var(--me-text-3);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.icon-sketch__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.icon-sketch__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-pill);
+  background: transparent;
+  color: var(--me-text-2);
+  font-family: var(--me-font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.icon-sketch__btn:hover:not(:disabled) {
+  border-color: var(--me-line-strong);
+  color: var(--me-text-1);
+}
+
+.icon-sketch__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sketch-result {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--me-line);
+}
+
+.sketch-result__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-md);
+  background: var(--me-sunk);
+  color: var(--me-lime);
+}
+
+.sketch-result__meta {
+  min-width: 0;
+}
+
+.sketch-result__code {
+  grid-column: 1 / -1;
+}
+
+.sketch-result__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  grid-column: 1 / -1;
+  gap: 6px;
+  height: 32px;
+  border: 1px solid var(--me-lime-line);
+  border-radius: var(--me-r-pill);
+  background: var(--me-lime-soft);
+  color: var(--me-lime);
+  font-family: var(--me-font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--me-dur) var(--me-ease);
+}
+
+.sketch-result__open:hover {
+  border-color: var(--me-lime);
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 959px) {
+  .icon-browser {
+    grid-template-areas:
+      'toolbar'
+      'detail'
+      'results';
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 窄屏：详情排到网格上面并吸顶，点下面的图标时预览和代码一直看得见 */
+  .icon-detail {
+    position: sticky;
+    top: var(--me-header-h);
+    z-index: 30;
+  }
+
+  /* 画图面板不吸顶：画板加卡片占了小半屏，吸住就没地方看候选了 */
+  .icon-sketch {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .icon-install__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 手机：吸顶面板要尽量薄，把屏幕多留给图标 */
+@media (max-width: 640px) {
+  .icon-grid {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  }
+
+  .icon-detail__layout {
+    grid-template-areas:
+      'stage meta'
+      'stage interaction'
+      'sizes sizes'
+      'code code';
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+
+  .icon-detail__stage {
+    width: 72px;
+    height: 72px;
+  }
+
+  .icon-detail__field > span,
+  .icon-detail__keywords {
+    display: none;
+  }
+}

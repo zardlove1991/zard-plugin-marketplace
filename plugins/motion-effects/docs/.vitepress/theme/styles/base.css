@@ -309,14 +309,13 @@ a {
   font-family: var(--me-font-display);
   color: var(--me-text-1);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--me-tracking-display);
 }
 
 .vp-doc h1 {
   margin: 0 0 20px;
   font-size: clamp(30px, 3.6vw, 40px);
   line-height: 1.15;
-  letter-spacing: -0.03em;
 }
 
 .vp-doc h2 {

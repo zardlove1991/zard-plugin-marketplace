@@ -26,6 +26,9 @@ importers:
       '@motion-effects/vue':
         specifier: workspace:*
         version: link:../packages/vue
+      sketch-svg-match:
+        specifier: ^0.1.1
+        version: 0.1.1
     devDependencies:
       '@fontsource-variable/manrope':
         specifier: ^5.3.0
@@ -36,6 +39,9 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.0
         version: 5.3.0
+      jsdom:
+        specifier: ^31.0.1
+        version: 31.0.1
       playwright-core:
         specifier: ^1.65.1
         version: 1.65.1
@@ -2317,6 +2323,9 @@ packages:
   sisteransi@2.0.1:
     resolution: {integrity: sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA==}
     engines: {node: '>=20'}
+
+  sketch-svg-match@0.1.1:
+    resolution: {integrity: sha512-+h/nqzSs90rCJG0lpgM4vQYsNN8vMHZddC4tntdE0BnzZb5r/EEth6f+b41AH8Ksi6/D2EbxqGWALcx8ocJv0w==}
 
   source-map-js@1.2.4:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
@@ -5073,6 +5082,8 @@ snapshots:
   siginfo@2.0.0: {}
 
   sisteransi@2.0.1: {}
+
+  sketch-svg-match@0.1.1: {}
 
   source-map-js@1.2.4: {}
 

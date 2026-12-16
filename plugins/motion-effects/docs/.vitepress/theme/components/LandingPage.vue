@@ -2,9 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { withBase } from 'vitepress'
 import { SplashCursor } from '@motion-effects/vue'
+import { AnimatedIcon } from '@motion-effects/icons'
 import EffectCard from './EffectCard.vue'
 import MeIcon from './MeIcon.vue'
+import IconInstall from './icons/IconInstall.vue'
+import { findIcon, ICONS } from './icons/catalog'
+import type { IconMeta } from './icons/catalog'
 import { CATEGORIES, EFFECTS } from '../../data/effects.mjs'
+import { HOME_ICON_SAMPLES } from '../../data/icons.mjs'
 import { CATEGORY_ICONS, REPO } from '../../data/nav.mjs'
 import { useHref } from '../composables/useHref'
 
@@ -205,6 +210,11 @@ const STEPS = [
 
 const categoryLink = (cat: string) => `${href('/effects/')}#cat=${encodeURIComponent(cat)}`
 const browsePath = withBase('/effects/')
+
+/* ---------- 图标库 ---------- */
+
+/** 首页只摆几个现场渲染的图标；清单里写了目录没有的名字就跳过 */
+const homeIcons = HOME_ICON_SAMPLES.map(findIcon).filter((icon): icon is IconMeta => Boolean(icon))
 </script>
 
 <template>
@@ -356,6 +366,37 @@ const browsePath = withBase('/effects/')
       </div>
     </section>
 
+    <!-- ============ icons（图标库：独立于特效的另一个 npm 包） ============ -->
+    <section class="landing__inner block">
+      <div class="icon-promo">
+        <div class="icon-promo__text">
+          <p class="me-label">Icons</p>
+          <h2 class="icon-promo__title">图标库：{{ ICONS.length }} 个微动画图标</h2>
+          <p class="icon-promo__desc">
+            单独一个 npm 包，悬停、点击、循环的交互都封在图标里。只依赖 Vue ≥ 3.5，不用装特效库；一个图标一个 chunk，用到才加载。下面这些都是现场渲染的，移上去、点一下试试。
+          </p>
+          <div class="icon-promo__sample">
+            <span
+              v-for="icon in homeIcons"
+              :key="icon.name"
+              class="icon-tile icon-tile--static"
+              :title="`${icon.title} · ${icon.interaction}`"
+            >
+              <AnimatedIcon :name="icon.name" :size="34" />
+              <span class="icon-tile__name">{{ icon.name }}</span>
+            </span>
+          </div>
+          <div class="icon-promo__actions">
+            <a class="me-btn me-btn--lime" :href="href('/icons/')">
+              浏览全部图标
+              <MeIcon name="arrow-right" :size="15" />
+            </a>
+          </div>
+        </div>
+        <IconInstall stack />
+      </div>
+    </section>
+
     <!-- ============ how it works ============ -->
     <section class="landing__inner block">
       <header class="block__head">
@@ -411,6 +452,7 @@ const browsePath = withBase('/effects/')
       <span>Motion Effects · Vue 3 优先，从 React 源码与 vanilla 演示出发做保真移植</span>
       <nav class="foot__nav" aria-label="页脚">
         <a :href="browsePath">组件</a>
+        <a :href="href('/icons/')">图标</a>
         <a :href="href('/guide/')">指南</a>
         <a :href="REPO" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
