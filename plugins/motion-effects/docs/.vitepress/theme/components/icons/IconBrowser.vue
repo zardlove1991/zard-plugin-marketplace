@@ -5,7 +5,7 @@ import { withBase } from 'vitepress'
 import { AnimatedIcon } from '@motion-effects/icons'
 import MeIcon from '../MeIcon.vue'
 import { useSketchSearch } from '../../composables/useSketchSearch'
-import { findIcon, ICON_CATEGORIES, ICONS } from './catalog'
+import { CATEGORY_LABELS, findIcon, ICON_CATEGORIES, ICONS } from './catalog'
 import type { IconMeta } from './catalog'
 import IconDetail from './IconDetail.vue'
 import SketchPanel from './SketchPanel.vue'
@@ -34,6 +34,11 @@ const filtered = computed(() =>
 
 function count(cat: string) {
   return ICONS.filter(icon => matchesQuery(icon) && (cat === ALL || icon.category === cat)).length
+}
+
+/** 分类 tab 显示中文名；没配映射的（含「全部」）按原文显示 */
+function labelOf(cat: string) {
+  return CATEGORY_LABELS[cat] ?? cat
 }
 
 const selected = computed(() => ICONS.find(icon => icon.name === selectedName.value) ?? null)
@@ -157,10 +162,11 @@ const percent = (score: number) => Math.round(score * 100)
           :key="cat"
           class="me-chip"
           type="button"
+          :title="CATEGORY_LABELS[cat] && cat !== ALL ? cat : undefined"
           :aria-pressed="category === cat"
           @click="category = cat"
         >
-          {{ cat }}
+          {{ labelOf(cat) }}
           <small>{{ count(cat) }}</small>
         </button>
       </div>

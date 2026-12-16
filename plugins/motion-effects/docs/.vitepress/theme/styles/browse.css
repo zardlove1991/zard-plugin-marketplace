@@ -74,11 +74,28 @@
   font-size: 13px;
 }
 
+/* 分类过多（20 个），改成单行横向滚动：工具栏不再被撑成多行 */
 .browse__chips {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
   gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  /* 右侧渐隐，提示后面还有分类 */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+}
+
+.browse__chips::-webkit-scrollbar {
+  display: none;
+}
+
+.browse__chips .me-chip {
+  flex: none;
 }
 
 .browse__sort {
