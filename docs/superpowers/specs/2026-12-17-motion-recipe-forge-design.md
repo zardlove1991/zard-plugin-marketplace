@@ -131,12 +131,12 @@ SVG 文件
 | --- | --- | --- | --- | --- | --- |
 | `draw` | 0.6s (18f) | — | 仅有描边（`fill === null` 且 `stroke` 存在）；否则报错并提示改用 `pop` | 组内 `tm`：`s` 恒为 0，`e` 0 → 100（easeOut） | 描边从头画到尾；结束时完整可见 |
 | `pop` | 0.47s (14f) | 12（超调百分比） | 任意 | 层 `s`：[40→100+amp→100]（easeOut / easeInOut）；层 `o`：0→100（前 35% 时长，easeOut） | 弹入：从小且透明放大、略超调后回正 |
-| `bounce` | 0.6s (18f) | 3（向上位移，画布单位） | 任意 | 层 `p`：`pivot.y + [0 → -amp → 0 → -amp*0.3 → 0]`，配合 easeOut/easeIn | 轻跳两下回位 |
+| `bounce` | 0.6s (18f) | 3（向上位移，画布单位） | 任意 | 层 `p`：`pivot.y + [0 → -amp → 0 → -amp*0.3 → 0]`，配合 easeOut/easeIn，末段缓出 | 轻跳两下回位 |
 | `pulse` | 0.67s (20f) | 8（放大百分比） | 任意 | 层 `s`：100→100+amp→100（easeInOut） | 一次呼吸强调 |
 | `swing` | 0.67s (20f) | 12（角度） | 任意 | 层 `r`：`[0 → +amp → -amp*0.7 → +amp*0.35 → 0]`（easeInOut） | 钟摆式衰减回正 |
 
 - 配方元数据同时声明审计预期：`restFrame: 'last'`、`endsVisible: true`、`restAtEnd: true`（用于审计决定检查哪一帧、是否检查急停）；`draw` 额外声明 `requiresStroke: true`。
-- 关键帧时间均为帧单位，按比例落在 `[delay, delay + F]`；所有配方最后关键帧回到静止姿态（`draw` 到完成姿态）。
+- 关键帧时间均为帧单位，按比例落在 `[delay, delay + F - 1]`。播放器只在 `ip <= frame < op` 显示图层，最后一帧可见帧为 `op - 1`，因此配方的最后关键帧统一落在 `delay + (F - 1)`，保证可见末帧即静止姿态（`draw` 为完成姿态）。
 
 ## 7. 自检（`icons:audit`）
 
@@ -158,7 +158,7 @@ SVG 文件
 
 | code | 级别/权重 | 条件 |
 | --- | --- | --- |
-| `error.schema` | error/40 | 动画结构校验失败：缺字段、层类型/关键帧时间非单调或越界、数值非有限、`op <= ip` 等 |
+| `error.schema` | error/40 | 动画结构校验失败：缺字段、层类型、关键帧时间非单调、数值非有限、`op <= ip` 等；不限制关键帧时间范围（现有图标数据用越出 `[0, op]` 的关键帧做层内偏移，播放器会夹取） |
 | `error.render` | error/40 | 播放器渲染抛错或输出出现 `NaN`/`undefined` |
 | `error.empty` | error/40 | 最后一帧（`restFrame`）没有任何可见路径 |
 | `warn.outOfBounds` | warn/10 | 任一帧包围盒超出画布 `[0,size]` 超过 0.5 单位 |

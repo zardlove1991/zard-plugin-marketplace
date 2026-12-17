@@ -101,10 +101,10 @@ function parseTransform(value) {
   if (!value || value.trim() === '')
     return IDENTITY
   const regex = /([a-zA-Z]+)\s*\(([^)]*)\)/g
-  let match
+  let match = regex.exec(value)
   let lastIndex = 0
   let matrix = IDENTITY
-  while ((match = regex.exec(value))) {
+  while (match) {
     const gap = value.slice(lastIndex, match.index)
     if (!/^[\s,]*$/.test(gap))
       throw new SyntaxError(`Invalid transform "${value}"`)
@@ -147,6 +147,7 @@ function parseTransform(value) {
     }
     matrix = multiply(matrix, local)
     lastIndex = regex.lastIndex
+    match = regex.exec(value)
   }
   if (!/^[\s,]*$/.test(value.slice(lastIndex)))
     throw new SyntaxError(`Invalid transform "${value}"`)
@@ -181,7 +182,7 @@ function parseUnitNumber(value, label) {
     throw new Error(`Invalid ${label}: "${value}"`)
   const number = Number(match[1])
   if (!Number.isFinite(number))
-    throw new Error(`Invalid ${label}: "${value}"`)
+    throw new TypeError(`Invalid ${label}: "${value}"`)
   return number
 }
 
@@ -190,7 +191,7 @@ function parseOpacity(value, label) {
   const percent = text.endsWith('%')
   const number = Number(percent ? text.slice(0, -1) : text)
   if (!Number.isFinite(number))
-    throw new Error(`Invalid ${label}: "${value}"`)
+    throw new TypeError(`Invalid ${label}: "${value}"`)
   const normalized = percent ? number / 100 : number
   if (normalized < 0)
     throw new Error(`Invalid ${label}: "${value}"`)
@@ -233,12 +234,12 @@ function parseColor(value) {
       if (part.endsWith('%')) {
         const percent = Number(part.slice(0, -1)) / 100
         if (!Number.isFinite(percent))
-          throw new Error(`Invalid SVG color "${text}"`)
+          throw new TypeError(`Invalid SVG color "${text}"`)
         return Math.max(0, Math.min(1, percent))
       }
       const number = Number(part)
       if (!Number.isFinite(number))
-        throw new Error(`Invalid SVG color "${text}"`)
+        throw new TypeError(`Invalid SVG color "${text}"`)
       return Math.max(0, Math.min(1, number / 255))
     }
     let alpha = 1
@@ -248,7 +249,7 @@ function parseColor(value) {
       else
         alpha = Math.max(0, Math.min(1, Number(parts[3])))
       if (!Number.isFinite(alpha))
-        throw new Error(`Invalid SVG color "${text}"`)
+        throw new TypeError(`Invalid SVG color "${text}"`)
     }
     return [channel(parts[0]), channel(parts[1]), channel(parts[2]), alpha]
   }

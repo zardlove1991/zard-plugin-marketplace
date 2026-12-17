@@ -24,7 +24,7 @@ export function staticProp(value) {
   if (Array.isArray(value) && value.some(number => !Number.isFinite(number)))
     throw new Error('静态属性必须包含有限数值')
   if (typeof value === 'number' && !Number.isFinite(value))
-    throw new Error('静态属性必须是有限数值')
+    throw new TypeError('静态属性必须是有限数值')
   return { a: 0, k: value }
 }
 
@@ -69,6 +69,6 @@ export function animatedProp(points, { dims } = {}) {
 export function shiftFrames(points, offset) {
   const delta = Number(offset)
   if (!Number.isFinite(delta))
-    throw new Error(`无效的时间偏移：${offset}`)
+    throw new TypeError(`无效的时间偏移：${offset}`)
   return points.map(point => ({ ...point, t: point.t + delta }))
 }

@@ -86,10 +86,8 @@ function validateKeyframeProps(animation) {
             error = `关键帧时间必须严格递增（第 ${index} 帧 t=${key.t}）`
             return
           }
-          if (key.t < 0 || key.t > animation.op + 1e-9) {
-            error = `关键帧时间 ${key.t} 超出动画范围 [0, ${animation.op}]`
-            return
-          }
+          // 现有图标数据会用越出 [0, op] 的关键帧时间做层内偏移（播放器会夹取），
+          // 因此只要求单调递增且有限，不限制范围。
           if (!isFiniteValue(key.s ?? key.e)) {
             error = `关键帧 ${index} 的值包含非有限数值`
             return

@@ -88,6 +88,59 @@ const icon = await loadAnimatedIcon('heart')     // 元信息 + Lottie 动画数
 
 `loadAnimatedIconCatalog()` 返回 `{ categories: string[], icons: AnimatedIconMeta[] }`，适合做图标选择器；`loadAnimatedIcon(name)` 返回 `AnimatedIconData`（含 `animation`）。未知图标会抛错。
 
+## 从 SVG 生成动效图标
+
+仓库内提供了配方生成 + 自动审计脚本（Node 脚本，不进入运行时包）。在 `plugins/motion-effects` 目录下执行：
+
+```bash
+# 1) 生成一个图标并自动审计（默认输出到 check-out/<name>/）
+node packages/icons/scripts/forge.mjs packages/icons/tests/fixtures/forge/line-check.svg \
+  --name check --title Check --category "Shapes & math" --recipe draw \
+  --out check-out/check.json
+
+# 2) 单独审计已有图标或生成结果
+node packages/icons/scripts/audit-icons.mjs --name heart --out check-out/heart
+node packages/icons/scripts/audit-icons.mjs --file check-out/check.json --recipe draw --out check-out/check
+
+# 3) 审计通过后写入 icons-data（data/<name>.json 与 catalog.json，均为单行 JSON）
+node packages/icons/scripts/forge.mjs packages/icons/tests/fixtures/forge/line-check.svg \
+  --name check --title Check --category "Shapes & math" --recipe draw --install
+# 更新产物与索引
+pnpm --filter @motion-effects/icons icons:gen
+pnpm --filter @motion-effects/icons icons:check
+pnpm --filter motion-effects-docs icons:index
+```
+
+也可以使用包脚本：`pnpm --filter @motion-effects/icons icons:forge -- <参数>` 与 `pnpm --filter @motion-effects/icons icons:audit -- <参数>`。
+
+### 配方
+
+| 配方 | 默认时长 | 幅度 | 说明 |
+|---|---|---|---|
+| `draw` | 0.6s | — | 描边按 trim path 绘制；仅支持纯描边 SVG（所有路径 `fill="none"` 且有 `stroke`），多子路径同时绘制 |
+| `pop` | 0.47s | 12% | 淡入 + 缩放过冲回弹，回到 100% |
+| `bounce` | 0.6s | 3px | 向上弹跳并回落，末段缓停回到原位 |
+| `pulse` | 0.67s | 8% | 以图形中心呼吸缩放，回到 100% |
+| `swing` | 0.67s | 12° | 以图形中心左右摇摆，回到 0° |
+
+通用参数：`--duration`（秒）、`--amplitude`、`--stagger`（多图层帧延迟，默认 1 帧）、`--size`（24/32，默认 32）、`--samples`、`--report-dir`、`--keep-frames`、`--force`、`--no-audit`（仅调试）。
+
+### 输入 SVG 支持范围与限制
+
+- 支持：`path` / `rect`（含圆角 `rx`/`ry`）/ `circle` / `ellipse` / `line` / `polyline` / `polygon`，表现属性与内联 `style`、继承、`transform`、`opacity`、`fill-rule`、`stroke-linecap` / `stroke-linejoin`；viewBox 自动居中适配到目标画布。
+- 不支持（会报错）：`class` / `<style>` / CSS 选择器、`stroke-dasharray`、渐变、pattern、clipPath/mask、`<use>`、`<text>`、滤镜等；未知颜色也会报错。
+- 一个图标只应用一个配方；同一图标的多个图层做同一种运动（仅按 `--stagger` 逐层延迟），不能逐层指定不同动画。
+- `draw` 不支持带填充的路径；需要描边时请先把 SVG 转为纯描边，填充图标改用 `pop` / `bounce` / `pulse` / `swing`。
+- 同一路径内的多个子路径在 `draw` 中会同时绘制（播放器按 `sh` 整体裁剪），不会按子路径依次绘制。
+
+### 审计产物与门槛
+
+- 报告目录包含 `findings.md`、`report.json`、`sheet.svg`（接触表）；`--keep-frames` 额外输出 `frames/frame-NN.svg`。
+- 规则覆盖：`error.schema` / `error.render` / `error.empty`（结构、渲染、末帧为空），`warn.outOfBounds`、`offCenter`、`small`、`large`、`strokeWidth`、`palette`、`still`、`jump`、`abruptEnd`、`notAtRest`（基于画布空间几何签名与路径采样位移，纯旋转/缩放也能识别）。
+- 默认 `min-score` 为 80；存在 `error.*` 或得分低于门槛即不通过，`forge` 不会写出或安装图标。
+- `--install` 会拒绝已存在的图标名，确需覆盖时加 `--force`（原地更新 data 与 catalog 对应条目）。
+- 审计只检查结构与运动质量，不判断审美；配方默认参数已用 5 个代表性 SVG × 5 个配方（15 组）接触表人工检查过：默认时长/幅度保留，`bounce` 末段改用缓出后无急停告警；`pop` 多层交错可见且出界/跳帧为 0。
+
 ## 归属与许可
 
 图标数据与播放器内核来自 useAnimations（MIT）。见 [ATTRIBUTION.md](./ATTRIBUTION.md)。构建期数据源为 `@motion-effects/icons-data`，运行时不会安装该包。

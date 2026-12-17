@@ -67,14 +67,15 @@ function tokenize(d) {
     throw new TypeError('SVG path data must be a string')
   const tokens = []
   const regex = /[a-zA-Z]|[+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g
-  let match
+  let match = regex.exec(d)
   let lastIndex = 0
-  while ((match = regex.exec(d))) {
+  while (match) {
     const gap = d.slice(lastIndex, match.index)
     if (!/^[\s,]*$/.test(gap))
       throw new SyntaxError(`Unexpected SVG path token near "${d.slice(lastIndex, match.index + 8)}"`)
     tokens.push(match[0])
     lastIndex = regex.lastIndex
+    match = regex.exec(d)
   }
   if (!/^[\s,]*$/.test(d.slice(lastIndex)))
     throw new SyntaxError(`Unexpected SVG path data near "${d.slice(lastIndex)}"`)
@@ -88,7 +89,7 @@ function isCommand(token) {
 }
 
 function arcToCubics(start, rx, ry, rotationDeg, largeArc, sweep, end) {
-  let [x1, y1] = start
+  const [x1, y1] = start
   const [x2, y2] = end
   if (distance(start, end) < EPSILON)
     return []
@@ -223,10 +224,6 @@ export function parseSvgPath(d) {
     if (!Number.isFinite(value))
       throw new SyntaxError(`Invalid number "${token}" for ${label} command`)
     return value
-  }
-  const hasNumber = () => {
-    const token = tokens[index]
-    return token !== undefined && !isCommand(token)
   }
   const nextFlag = (label) => {
     const token = tokens[index]

@@ -40,6 +40,6 @@ export function numberOption(value, label) {
     return undefined
   const number = Number(value)
   if (!Number.isFinite(number))
-    throw new Error(`${label} 必须是数字，收到 ${value}`)
+    throw new TypeError(`${label} 必须是数字，收到 ${value}`)
   return number
 }

@@ -93,8 +93,8 @@ describe('audit rules', () => {
   it.each(['draw', 'pop', 'bounce', 'pulse', 'swing'])('passes the generated %s recipe', (recipe) => {
     const animation = build(recipe === 'draw' ? STROKE_SVG : FILL_SVG, { recipe })
     const result = auditIcon(animation, { name: `sample-${recipe}`, recipe })
-    expect(result.findings.filter(finding => finding.severity === 'error')).toEqual([])
-    expect(result.score).toBeGreaterThanOrEqual(80)
+    expect(result.findings).toEqual([])
+    expect(result.score).toBe(100)
     expect(result.passed).toBe(true)
     expect(result.samples).toBeGreaterThan(1)
   })
@@ -187,6 +187,8 @@ describe('schema validation and render errors', () => {
   it('accepts generated and existing heart animations', () => {
     expect(validateAnimation(build(FILL_SVG, { recipe: 'pop' })).ok).toBe(true)
     expect(validateAnimation(readIcon('heart').animation).ok).toBe(true)
+    expect(validateAnimation(readIcon('menu').animation).ok).toBe(true)
+    expect(validateAnimation(readIcon('loading').animation).ok).toBe(true)
   })
 
   it('reports error.schema for missing layers and non-monotonic keyframes', () => {

@@ -16,7 +16,7 @@ export default {
       { t: delay, s: [px, py, 0], ease: 'easeOut' },
       { t: delay + fractionFrame(span, 0.35), s: [px, py - amount, 0], ease: 'easeIn' },
       { t: delay + fractionFrame(span, 0.64), s: [px, py, 0], ease: 'easeOut' },
-      { t: delay + fractionFrame(span, 0.82), s: [px, py - amount * 0.3, 0], ease: 'easeIn' },
+      { t: delay + fractionFrame(span, 0.82), s: [px, py - amount * 0.3, 0], ease: 'easeOut' },
       { t: delay + span, s: [px, py, 0] },
     ], { dims: 3 })
   },

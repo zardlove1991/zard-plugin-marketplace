@@ -121,11 +121,11 @@ export function buildForgeAnimation(source, options = {}) {
   if (recipe.defaultAmplitude !== null && recipe.defaultAmplitude !== undefined) {
     amount = options.amplitude ?? recipe.defaultAmplitude
     if (!Number.isFinite(amount))
-      throw new Error(`amplitude 必须是有限数值，收到 ${options.amplitude}`)
+      throw new TypeError(`amplitude 必须是有限数值，收到 ${options.amplitude}`)
   }
   else if (options.amplitude !== undefined && options.amplitude !== null) {
     if (!Number.isFinite(options.amplitude))
-      throw new Error(`amplitude 必须是有限数值，收到 ${options.amplitude}`)
+      throw new TypeError(`amplitude 必须是有限数值，收到 ${options.amplitude}`)
   }
 
   if (recipe.requiresStroke) {
