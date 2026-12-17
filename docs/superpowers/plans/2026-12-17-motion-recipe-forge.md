@@ -366,3 +366,23 @@ git commit -m "docs(motion-effects): 图标配方生成与审计用法"
 - 审计指标基于画布空间几何签名与运动增量，覆盖纯旋转/缩放；结构校验 `error.schema` 取代不存在的 `validate`。
 - data/catalog 保持单行 minified；命令与脚本归属已核对（`icons:gen`/`icons:check` 属 icons 包，`icons:index` 属 docs 包）。
 - 后续 Agent 技能可直接围绕 `icons:forge` + `icons:audit` 包装。
+
+---
+
+## 后续待做（Task 7，暂未实现）
+
+### Task 7: 线上配方预览页（VitePress + GitHub Pages）
+
+**状态：** 待做，本次不实现；已确认需要线上可访问页面，不接受只给本地 `sheet.svg` 或 dev server。
+
+**目标：** 在文档站提供配方效果预览页（建议路径 `/icons/forge`），让用户不安装图标、不污染 `icons-data` 也能在线看到 5 个配方的真实播放效果与帧序列。
+
+**要求：**
+- 必须走现有 VitePress 文档站 + `.github/workflows/deploy-motion-effects-docs.yml` 的 GitHub Actions → GitHub Pages 部署；交付时给出线上 URL 与预览路径。
+- 内容至少包括：
+  - 5 个配方（`draw` / `pop` / `bounce` / `pulse` / `swing`）与代表 SVG 的示例矩阵；
+  - 可在浏览器实际播放的 Lottie 预览（复用 `@motion-effects/icons` 的播放器/`AnimatedIcon`）或可切换的接触表（`sheet.svg` / 帧序列）；
+  - 每个配方的默认时长、幅度、适用 SVG 类型（填充/纯描边）与限制说明（一图标一配方、全图层统一运动、`draw` 需纯描边且多子路径同时绘制）。
+- 示例数据与产物应作为文档站静态示例/脚本生成，不写入正式 `icons-data`；不修改 vendored 播放器。
+- 在 `docs/` 下补充入口（导航/图标库页链接）与测试；构建命令 `pnpm build` 及根检查需通过。
+- 验收：合入 `main` 触发 Pages 部署后，线上可打开预览页并逐配方查看播放效果；记录线上 URL 与验收结论。
