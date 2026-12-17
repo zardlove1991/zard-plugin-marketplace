@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs'
+import { basename, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import process from 'node:process'
+import { parseArgs, numberOption } from './forge/args.mjs'
+import { auditIcon } from './forge/audit/audit.mjs'
+import { writeReport } from './forge/audit/report.mjs'
+
+const ICONS_DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../icons-data')
+
+function usage() {
+  return `用法:
+  node scripts/audit-icons.mjs --file <图标数据.json> [选项]
+  node scripts/audit-icons.mjs --name <已安装图标名> [选项]
+
+选项:
+  --out <目录>        报告目录，默认 check-out/<name>
+  --recipe <配方>     显式指定配方以启用配方相关规则
+  --samples <帧数>    默认 24
+  --min-score <分数>  默认 80
+  --keep-frames       额外输出每帧 SVG
+`
+}
+
+async function main() {
+  const { options } = parseArgs(process.argv.slice(2), {
+    booleans: new Set(['keep-frames', 'help']),
+  })
+  if (options.help) {
+    console.log(usage())
+    return
+  }
+  if (!options.file && !options.name)
+    throw new Error('需要 --file 或 --name')
+  if (options.file && options.name)
+    throw new Error('--file 与 --name 只能二选一')
+
+  let data
+  let name
+  let animation
+  if (options.name) {
+    const dataPath = resolve(ICONS_DATA_ROOT, 'data', `${options.name}.json`)
+    data = JSON.parse(readFileSync(dataPath, 'utf8'))
+    name = data.name ?? options.name
+    animation = data.animation
+  }
+  else {
+    data = JSON.parse(readFileSync(resolve(options.file), 'utf8'))
+    name = data.name ?? basename(options.file, '.json')
+    animation = data.animation ?? data
+  }
+  if (!animation)
+    throw new Error('文件中没有 animation 数据')
+
+  const samples = numberOption(options.samples, '--samples') ?? 24
+  const minScore = numberOption(options['min-score'], '--min-score') ?? 80
+  const recipe = options.recipe ?? null
+  const result = auditIcon(animation, { name, recipe, samples, minScore })
+  const reportDir = options.out ? resolve(options.out) : resolve('check-out', name)
+  writeReport(result, reportDir, { keepFrames: Boolean(options['keep-frames']) })
+  console.log(`[audit] ${name}: score ${result.score}/100, ${result.passed ? 'passed' : 'failed'}; report: ${reportDir}`)
+  for (const finding of result.findings)
+    console.log(`  ${finding.severity} ${finding.code}: ${finding.message}${finding.frame === undefined ? '' : ` (frame ${finding.frame})`}`)
+  process.exitCode = result.passed ? 0 : 1
+}
+
+main().catch((error) => {
+  console.error(`[audit] ${error.message}`)
+  process.exitCode = 1
+})

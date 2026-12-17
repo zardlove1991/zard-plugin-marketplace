@@ -57,7 +57,9 @@
     "typecheck": "vue-tsc --noEmit",
     "lint:pkg": "publint --strict",
     "icons:gen": "node scripts/gen-loaders.mjs",
-    "icons:check": "node scripts/gen-loaders.mjs --check"
+    "icons:check": "node scripts/gen-loaders.mjs --check",
+    "icons:forge": "node scripts/forge.mjs",
+    "icons:audit": "node scripts/audit-icons.mjs"
   },
   "peerDependencies": {
     "vue": "^3.5.0"
