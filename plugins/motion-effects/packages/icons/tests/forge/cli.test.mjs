@@ -288,6 +288,20 @@ describe('CLI', () => {
     expect(report.frames ?? report.samples).toBeDefined()
   })
 
+  it('accepts the leading -- forwarded by pnpm script invocations', () => {
+    const dir = tempDir('forge-cli-dash-')
+    const result = runNode(forgeScript, [
+      '--',
+      resolve(fixtures, 'spark.svg'),
+      '--name', 'spark',
+      '--recipe', 'pop',
+      '--out', join(dir, 'spark.json'),
+      '--report-dir', join(dir, 'report'),
+    ])
+    expect(result.status, result.stderr).toBe(0)
+    expect(existsSync(join(dir, 'spark.json'))).toBe(true)
+  })
+
   it('rejects invalid option bounds and unknown recipes', () => {
     const dir = tempDir('forge-cli-bounds-')
     const samples = runNode(forgeScript, [

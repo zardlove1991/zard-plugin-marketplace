@@ -1,10 +1,12 @@
 export function parseArgs(argv, { booleans = new Set() } = {}) {
+  // pnpm 通过 `script -- args` 传参时会把 `--` 原样传给脚本
+  const input = argv[0] === '--' ? argv.slice(1) : argv
   const positionals = []
   const options = {}
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i]
+  for (let i = 0; i < input.length; i += 1) {
+    const token = input[i]
     if (token === '--') {
-      positionals.push(...argv.slice(i + 1))
+      positionals.push(...input.slice(i + 1))
       break
     }
     if (!token.startsWith('--')) {
@@ -26,7 +28,7 @@ export function parseArgs(argv, { booleans = new Set() } = {}) {
       options[body] = true
       continue
     }
-    const next = argv[i + 1]
+    const next = input[i + 1]
     if (next === undefined || (next.startsWith('--') && !/^--?\d/.test(next)))
       throw new Error(`参数 --${body} 需要一个值`)
     options[body] = next

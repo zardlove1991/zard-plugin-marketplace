@@ -111,7 +111,7 @@ pnpm --filter @motion-effects/icons icons:check
 pnpm --filter motion-effects-docs icons:index
 ```
 
-也可以使用包脚本：`pnpm --filter @motion-effects/icons icons:forge -- <参数>` 与 `pnpm --filter @motion-effects/icons icons:audit -- <参数>`。
+也可以使用包脚本：`pnpm --filter @motion-effects/icons icons:forge -- <参数>` 与 `pnpm --filter @motion-effects/icons icons:audit -- <参数>`（仍从 `plugins/motion-effects` 执行，但脚本工作目录是 `packages/icons`，相对路径请按该目录书写，例如输入 SVG 写 `tests/fixtures/forge/line-check.svg`）。
 
 ### 配方
 
