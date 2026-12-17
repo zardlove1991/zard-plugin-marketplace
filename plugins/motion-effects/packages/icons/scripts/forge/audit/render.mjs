@@ -12,9 +12,16 @@ export function ensureDocument() {
 }
 
 export function normalizeSvg(svg) {
+  const aliases = new Map()
+  for (const [, id] of svg.matchAll(/\bid="([^"]+)"/g)) {
+    if (!aliases.has(id))
+      aliases.set(id, `__id${aliases.size + 1}`)
+  }
   let result = svg
-  for (const [, id] of result.matchAll(/\bid="([^"]+)"/g))
-    result = result.split(id).join('__clip')
+  for (const [id, alias] of aliases) {
+    result = result.split(`id="${id}"`).join(`id="${alias}"`)
+    result = result.split(`url(#${id})`).join(`url(#${alias})`)
+  }
   return result
 }
 
@@ -31,7 +38,10 @@ export function renderFrames(animationData, { samples = 24 } = {}) {
     if (!Number.isFinite(totalFrames) || totalFrames <= 0)
       throw new Error(`动画总帧数无效：${totalFrames}`)
     const totalVisible = Math.max(1, Math.floor(totalFrames))
-    const requested = Math.max(2, Math.floor(Number(samples) || 24))
+    const rawSamples = Number(samples)
+    const requested = Number.isFinite(rawSamples) && rawSamples > 0
+      ? Math.max(12, Math.floor(rawSamples))
+      : 24
     const count = Math.min(requested, totalVisible)
     const lastFrame = Math.max(0, totalFrames - 1)
     const frames = []

@@ -1,10 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-function frameInner(svg) {
+function frameInner(svg, prefix) {
   let inner = svg.replace(/^\s*<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
-  inner = inner.replace(/<defs>[\s\S]*?<\/defs>/g, '')
-  inner = inner.replace(/\sclip-path="url\([^)]*\)"/g, '')
+  const ids = new Set([...inner.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]))
+  for (const id of ids) {
+    const alias = `${prefix}${id}`
+    inner = inner.split(`id="${id}"`).join(`id="${alias}"`)
+    inner = inner.split(`url(#${id})`).join(`url(#${alias})`)
+    inner = inner.split(`href="#${id}"`).join(`href="#${alias}"`)
+  }
   return inner
 }
 
@@ -34,7 +39,8 @@ function buildMarkdown(result) {
   }
   else {
     lines.push('| Code | 级别 | 权重 | 说明 | 帧 |', '| --- | --- | --- | --- | --- |')
-    for (const finding of result.findings) {
+    const sorted = [...result.findings].sort((a, b) => b.weight - a.weight)
+    for (const finding of sorted) {
       lines.push(`| ${escapeMarkdown(finding.code)} | ${finding.severity} | ${finding.weight} | ${escapeMarkdown(finding.message)} | ${finding.frame ?? '-'} |`)
     }
   }
@@ -65,7 +71,7 @@ function buildSheet(result) {
     const y = row * (cell + labelHeight)
     parts.push(`<g transform="translate(${x} ${y})">`)
     parts.push(`<rect width="${cell}" height="${cell}" fill="#ffffff" stroke="#dddddd"/>`)
-    parts.push(`<svg x="0" y="0" width="${cell}" height="${cell}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet">${frameInner(frame.svg)}</svg>`)
+    parts.push(`<svg x="0" y="0" width="${cell}" height="${cell}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet">${frameInner(frame.svg, `c${index}_`)}</svg>`)
     parts.push(`<text x="4" y="${cell + 10}" font-family="monospace" font-size="9" fill="#555">frame ${frame.frame}</text>`)
     parts.push('</g>')
   })

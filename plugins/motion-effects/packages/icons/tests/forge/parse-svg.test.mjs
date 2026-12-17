@@ -99,7 +99,9 @@ describe('parseSvg', () => {
       '<g transform="translate(12 12) rotate(90) translate(-12 -12)">'
       + '<path d="M12 4v16" fill="none" stroke="#000"/>'
       + '</g>'
-      + '<g transform="scale(0.5)"><path d="M20 20h4v4h-4z" fill="#000"/></g>',
+      + '<g transform="scale(0.5)"><path d="M20 20h4v4h-4z" fill="#000"/></g>'
+      + '<path d="M0 0h4v4H0z" transform="matrix(2 0 0 2 4 4)" fill="#000"/>'
+      + '<path d="M0 0h4v4H0z" transform="skewX(45)" fill="#000"/>',
       'viewBox="0 0 24 24"',
     ))
     const scale = 32 / 24
@@ -113,6 +115,43 @@ describe('parseSvg', () => {
     expect(scaled[1]).toBeCloseTo(10 * scale, 4)
     expect(scaled[2]).toBeCloseTo(12 * scale, 4)
     expect(scaled[3]).toBeCloseTo(12 * scale, 4)
+    const matrix = source.paths[2].bbox
+    expect(matrix[0]).toBeCloseTo(4 * scale, 4)
+    expect(matrix[1]).toBeCloseTo(4 * scale, 4)
+    expect(matrix[2]).toBeCloseTo(12 * scale, 4)
+    expect(matrix[3]).toBeCloseTo(12 * scale, 4)
+    const skew = source.paths[3].bbox
+    expect(skew[0]).toBeCloseTo(0, 4)
+    expect(skew[2]).toBeCloseTo(8 * scale, 4)
+    expect(skew[3]).toBeCloseTo(4 * scale, 4)
+  })
+
+  it('inherits presentation attributes and inline style from the root svg and applies its transform', () => {
+    const source = parseSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(2 0)">'
+      + '<path d="M4 12h16"/></svg>',
+    )
+    const path = source.paths[0]
+    expect(path.style.fill).toBeNull()
+    expect(path.style.stroke).toEqual([0, 0, 0, 1])
+    expect(path.style.strokeWidth).toBeCloseTo(2 * (32 / 24), 6)
+    expect(path.style.lineCap).toBe('round')
+    expect(path.bbox[0]).toBeCloseTo(5 * (32 / 24), 4)
+
+    const styled = parseSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="fill:none;stroke:#000;stroke-width:2">'
+      + '<path d="M4 12h16"/></svg>',
+    )
+    expect(styled.paths[0].style.fill).toBeNull()
+    expect(styled.paths[0].style.strokeWidth).toBeCloseTo(2 * (32 / 24), 6)
+  })
+
+  it('rejects clip-path, mask and filter attributes or inline styles', () => {
+    expect(() => parseSvg(strokeSvg('<path d="M0 0h10" clip-path="url(#c)"/>'))).toThrow()
+    expect(() => parseSvg(strokeSvg('<path d="M0 0h10" mask="url(#m)"/>'))).toThrow()
+    expect(() => parseSvg(strokeSvg('<path d="M0 0h10" filter="url(#f)"/>'))).toThrow()
+    expect(() => parseSvg(strokeSvg('<path d="M0 0h10" style="clip-path:url(#c)"/>'))).toThrow()
+    expect(() => parseSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-dasharray="4 2"><path d="M0 0h10"/></svg>')).toThrow()
   })
 
   it('maps evenodd fill-rule and opacity', () => {

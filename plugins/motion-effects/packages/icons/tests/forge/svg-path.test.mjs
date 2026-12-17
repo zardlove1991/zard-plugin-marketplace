@@ -69,9 +69,15 @@ describe('parseSvgPath', () => {
   })
 
   it('converts a quarter arc with nonzero rotation', () => {
-    const [sp] = parseSvgPath('M10,0 A10,10 0 0 1 20,10')
-    expect(roundVertices(sp).at(-1).v).toEqual([20, 10])
-    expect(sp.vertices.length).toBeGreaterThanOrEqual(2)
+    const [rotated] = parseSvgPath('M0,0 A10,5 90 0 1 10,10')
+    const [swapped] = parseSvgPath('M0,0 A5,10 0 0 1 10,10')
+    expect(roundVertices(rotated)).toEqual(roundVertices(swapped))
+    expect(roundVertices(rotated).at(-1).v).toEqual([10, 10])
+  })
+
+  it('parses compact arc flags without separators', () => {
+    expect(parseSvgPath('M0 0 A10 10 0 0110 10')).toEqual(parseSvgPath('M0 0 A10 10 0 0 1 10 10'))
+    expect(parseSvgPath('M0 0 A10 10 0 0010 10')).toEqual(parseSvgPath('M0 0 A10 10 0 0 0 10 10'))
   })
 
   it('keeps multiple subpaths separate', () => {

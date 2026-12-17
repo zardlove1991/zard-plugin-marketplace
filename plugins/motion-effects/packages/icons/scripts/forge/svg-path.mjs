@@ -229,10 +229,14 @@ export function parseSvgPath(d) {
     const token = tokens[index]
     if (token === undefined || isCommand(token))
       throw new SyntaxError(`Missing flag for ${label} command`)
-    index += 1
-    if (token !== '0' && token !== '1')
+    if (token[0] !== '0' && token[0] !== '1')
       throw new SyntaxError(`Arc flag must be 0 or 1, got "${token}"`)
-    return token === '1'
+    const flag = token[0] === '1'
+    if (token.length === 1)
+      index += 1
+    else
+      tokens[index] = token.slice(1)
+    return flag
   }
 
   while (index < tokens.length) {

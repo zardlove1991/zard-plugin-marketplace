@@ -6,6 +6,7 @@ import process from 'node:process'
 import { parseArgs, numberOption } from './forge/args.mjs'
 import { auditIcon } from './forge/audit/audit.mjs'
 import { writeReport } from './forge/audit/report.mjs'
+import { getRecipe } from './forge/recipes/index.mjs'
 
 const ICONS_DATA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../icons-data')
 
@@ -54,8 +55,12 @@ async function main() {
     throw new Error('文件中没有 animation 数据')
 
   const samples = numberOption(options.samples, '--samples') ?? 24
+  if (!Number.isInteger(samples) || samples < 12)
+    throw new Error('--samples 必须是 >= 12 的整数')
   const minScore = numberOption(options['min-score'], '--min-score') ?? 80
   const recipe = options.recipe ?? null
+  if (recipe)
+    getRecipe(recipe)
   const result = auditIcon(animation, { name, recipe, samples, minScore })
   const reportDir = options.out ? resolve(options.out) : resolve('check-out', name)
   writeReport(result, reportDir, { keepFrames: Boolean(options['keep-frames']) })

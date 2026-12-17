@@ -60,6 +60,27 @@ function validateShapeItems(animation, layers) {
   return null
 }
 
+function findNonFinite(node, path = 'animation') {
+  if (typeof node === 'number')
+    return Number.isFinite(node) ? null : path
+  if (Array.isArray(node)) {
+    for (let index = 0; index < node.length; index += 1) {
+      const found = findNonFinite(node[index], `${path}[${index}]`)
+      if (found)
+        return found
+    }
+    return null
+  }
+  if (node && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      const found = findNonFinite(value, `${path}.${key}`)
+      if (found)
+        return found
+    }
+  }
+  return null
+}
+
 function validateKeyframeProps(animation) {
   let error = null
   const visit = (node) => {
@@ -70,12 +91,12 @@ function validateKeyframeProps(animation) {
       return
     }
     if (node.a === 1 && Array.isArray(node.k)) {
+      if (node.k.length === 0) {
+        error = '动画属性关键帧为空'
+        return
+      }
       const first = node.k[0]
       if (first && typeof first === 'object' && 't' in first) {
-        if (node.k.length === 0) {
-          error = '动画属性关键帧为空'
-          return
-        }
         let previous = Number.NEGATIVE_INFINITY
         for (const [index, key] of node.k.entries()) {
           if (!key || typeof key !== 'object' || !Number.isFinite(key.t)) {
@@ -126,6 +147,9 @@ export function validateAnimation(animation) {
   const shapeError = validateShapeItems(animation, animation.layers)
   if (shapeError)
     return { ok: false, message: shapeError }
+  const nonFinite = findNonFinite(animation)
+  if (nonFinite)
+    return { ok: false, message: `包含非有限数值：${nonFinite}` }
   const keyframeError = validateKeyframeProps(animation)
   if (keyframeError)
     return { ok: false, message: keyframeError }
@@ -136,18 +160,13 @@ function resolveRecipe(recipe) {
   if (!recipe)
     return null
   if (typeof recipe === 'string') {
-    try {
-      const found = getRecipe(recipe)
-      return {
-        id: found.id,
-        title: found.title,
-        restAtEnd: found.restAtEnd,
-        startsAtRest: found.startsAtRest,
-        restFrame: found.restFrame,
-      }
-    }
-    catch {
-      return { id: recipe }
+    const found = getRecipe(recipe)
+    return {
+      id: found.id,
+      title: found.title,
+      restAtEnd: found.restAtEnd,
+      startsAtRest: found.startsAtRest,
+      restFrame: found.restFrame,
     }
   }
   if (typeof recipe === 'object')
@@ -253,8 +272,8 @@ export function auditIcon(animation, options = {}) {
   const frames = []
   try {
     for (const item of rendered) {
-      if (/NaN|undefined/.test(item.svg))
-        throw new Error(`第 ${item.frame} 帧输出包含 NaN/undefined`)
+      if (/NaN|Infinity|undefined/.test(item.svg))
+        throw new Error(`第 ${item.frame} 帧输出包含非有限数值`)
       const stats = analyzeFrame(item.svg, { size: animation.w })
       frames.push({ ...item, ...stats })
     }
@@ -304,8 +323,18 @@ export function auditIcon(animation, options = {}) {
       findings.push(makeFinding('warn.palette', `末帧颜色超过 2 种：${lastFrame.colors.join(', ')}`, lastFrame.frame))
   }
 
-  if (frames.length >= 2 && frames.every(frame => frame.geometrySignature === frames[0].geometrySignature))
+  if (frames.length >= 2 && frames.every((frame) => {
+    if (frame.geometrySignature !== frames[0].geometrySignature)
+      return false
+    if (!frame.bounds && !frames[0].bounds)
+      return true
+    if (!frame.bounds || !frames[0].bounds)
+      return false
+    const BOUNDS_TOLERANCE = 0.05
+    return frame.bounds.every((value, index) => Math.abs(value - frames[0].bounds[index]) <= BOUNDS_TOLERANCE)
+  })) {
     findings.push(makeFinding('warn.still', '所有采样帧的画布空间几何与样式完全相同'))
+  }
 
   const steps = new Array(frames.length).fill(0)
   for (let i = 1; i < frames.length; i += 1)
@@ -334,6 +363,7 @@ export function auditIcon(animation, options = {}) {
       || Math.abs(first.center[1] - last.center[1]) > tolerance
       || Math.abs(first.size[0] - last.size[0]) > tolerance
       || Math.abs(first.size[1] - last.size[1]) > tolerance
+      || maxPathDelta(first, last) > tolerance
     if (mismatch)
       findings.push(makeFinding('warn.notAtRest', '末帧静止姿态与首帧不一致', last.frame))
   }

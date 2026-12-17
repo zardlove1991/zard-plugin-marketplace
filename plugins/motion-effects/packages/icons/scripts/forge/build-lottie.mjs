@@ -26,16 +26,9 @@ function buildShapeItems(path) {
 }
 
 function buildStyleItems(style) {
+  // 播放器从 it 末尾向前创建样式节点，先创建的先绘制；
+  // 因此按 st、fl 顺序存放，最终 DOM 中 stroke 在 fill 之上。
   const items = []
-  if (style.fill) {
-    const [r, g, b, alpha = 1] = style.fill
-    items.push({
-      ty: 'fl',
-      c: { a: 0, k: [r, g, b, 1] },
-      o: { a: 0, k: alpha * 100 },
-      r: FILL_RULES[style.fillRule] ?? 1,
-    })
-  }
   if (style.stroke) {
     const [r, g, b, alpha = 1] = style.stroke
     items.push({
@@ -46,6 +39,15 @@ function buildStyleItems(style) {
       lc: LINE_CAPS[style.lineCap] ?? 2,
       lj: LINE_JOINS[style.lineJoin] ?? 2,
       ml: 4,
+    })
+  }
+  if (style.fill) {
+    const [r, g, b, alpha = 1] = style.fill
+    items.push({
+      ty: 'fl',
+      c: { a: 0, k: [r, g, b, 1] },
+      o: { a: 0, k: alpha * 100 },
+      r: FILL_RULES[style.fillRule] ?? 1,
     })
   }
   return items

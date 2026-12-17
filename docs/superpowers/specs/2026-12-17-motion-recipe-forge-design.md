@@ -148,9 +148,9 @@ SVG 文件
   - 采样 `d` 的三次贝塞尔/线段得到画布点，累积祖先 `matrix(...)` 得到包围盒；
   - 收集画布单位描边宽度（`stroke-width × 矩阵缩放`）与生效颜色。
 - 输出每帧 `{ bounds, center, size, pathCount, strokeWidths, colors, geometrySignature, motionDelta }`：
-  - `geometrySignature`：**画布空间**可见几何（各 path 采样点的画布坐标、描边宽度、生效颜色/透明度，不含 clip id、不含未烘焙的 `transform` 字符串）的规范化哈希/字符串，用于判断是否真的“看起来有变化”。圆形绕中心自转或纯矩阵变化但可见几何不变时，它保持不变。
-  - `motionDelta`：相对上一帧的运动量，取以下两者的较大值：① 画布空间几何采样点的最大位移（按 path 顺序与弧长采样点对齐后取最大欧氏距离，覆盖 `draw` 的路径变化与纯旋转/缩放）；② 图层变换矩阵分解出的平移/缩放/旋转增量（把旋转角度换算为等效像素位移，缩放换算为相对变化）。`still` / `jump` / `abruptEnd` 都基于它，而非只看包围盒中心。
-- 输出每帧 `{ bounds, center, size, pathCount, strokeWidths, colors, geometrySignature, motionDelta }`；`still` 判定所有帧 `geometrySignature` 相同。
+  - `geometrySignature`：**画布空间**可见几何的 32×32 占用栅格 + 生效样式串（描边宽度、颜色/透明度），不含 clip id、不含未烘焙的 `transform` 字符串；对旋转/平移/整体矩阵变化不敏感，用于判断是否真的“看起来有变化”。
+  - `motionDelta`：相对上一帧的运动量，取画布空间路径采样点的最大位移（按 path 顺序与弧长采样点对齐后取最大欧氏距离，覆盖 `draw` 的路径变化与纯旋转/缩放）；`jump` / `abruptEnd` 基于它，而非只看包围盒中心。
+- `still` 判定所有帧 `geometrySignature` 相同且包围盒各边差异不超过 0.05 单位（避免圆形三次贝塞尔近似在旋转时的微小抖动误判，同时能捕获亚像素级缩放）。
 
 ### 7.2 规则与权重
 

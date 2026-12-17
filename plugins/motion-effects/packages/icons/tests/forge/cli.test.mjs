@@ -82,6 +82,51 @@ describe('writeReport', () => {
     expect(files[0]).toMatch(/^frame-\d+\.svg$/)
     expect(readFileSync(join(outDir, 'frames', files[0]), 'utf8')).toContain('<svg')
   })
+
+  it('sorts findings by weight in findings.md', () => {
+    const result = {
+      name: 'sorted',
+      recipe: 'pulse',
+      score: 60,
+      passed: false,
+      minScore: 80,
+      samples: 0,
+      findings: [
+        { code: 'warn.offCenter', severity: 'warn', weight: 8, message: 'light' },
+        { code: 'warn.small', severity: 'warn', weight: 12, message: 'medium' },
+        { code: 'error.schema', severity: 'error', weight: 40, message: 'heavy' },
+      ],
+      frames: [],
+    }
+    const outDir = tempDir('forge-sort-')
+    writeReport(result, outDir)
+    const markdown = readFileSync(join(outDir, 'findings.md'), 'utf8')
+    expect(markdown.indexOf('error.schema')).toBeLessThan(markdown.indexOf('warn.small'))
+    expect(markdown.indexOf('warn.small')).toBeLessThan(markdown.indexOf('warn.offCenter'))
+  })
+
+  it('keeps defs and scopes clip/mask references per sheet cell', () => {
+    const frameSvg = '<svg viewBox="0 0 32 32"><defs><clipPath id="abc__1"><rect width="32" height="32"/></clipPath><mask id="def__2"><rect width="32" height="32" fill="white"/></mask></defs><g clip-path="url(#abc__1)" mask="url(#def__2)"><path d="M0 0h10v10H0z" fill="black"/></g></svg>'
+    const result = {
+      name: 'scoped',
+      recipe: 'pulse',
+      score: 100,
+      passed: true,
+      minScore: 80,
+      samples: 2,
+      findings: [],
+      frames: [{ frame: 0, svg: frameSvg }, { frame: 1, svg: frameSvg }],
+    }
+    const outDir = tempDir('forge-scope-')
+    writeReport(result, outDir)
+    const sheet = readFileSync(join(outDir, 'sheet.svg'), 'utf8')
+    expect(sheet).toContain('<defs>')
+    expect(sheet).toContain('id="c0_abc__1"')
+    expect(sheet).toContain('clip-path="url(#c0_abc__1)"')
+    expect(sheet).toContain('mask="url(#c0_def__2)"')
+    expect(sheet).toContain('id="c1_abc__1"')
+    expect(sheet).toContain('clip-path="url(#c1_abc__1)"')
+  })
 })
 
 describe('installIcon', () => {
@@ -241,5 +286,38 @@ describe('CLI', () => {
     const report = JSON.parse(readFileSync(join(dir, 'heart', 'report.json'), 'utf8'))
     expect(report.name).toBe('heart')
     expect(report.frames ?? report.samples).toBeDefined()
+  })
+
+  it('rejects invalid option bounds and unknown recipes', () => {
+    const dir = tempDir('forge-cli-bounds-')
+    const samples = runNode(forgeScript, [
+      resolve(fixtures, 'spark.svg'),
+      '--name', 'spark',
+      '--recipe', 'pop',
+      '--samples', '6',
+      '--out', join(dir, 'spark.json'),
+      '--report-dir', join(dir, 'report'),
+    ])
+    expect(samples.status).toBe(1)
+    expect(samples.stderr).toContain('samples')
+
+    const size = runNode(forgeScript, [
+      resolve(fixtures, 'spark.svg'),
+      '--name', 'spark',
+      '--recipe', 'pop',
+      '--size', '16',
+      '--out', join(dir, 'spark.json'),
+      '--report-dir', join(dir, 'report'),
+    ])
+    expect(size.status).toBe(1)
+    expect(size.stderr).toContain('size')
+
+    const recipe = runNode(auditScript, [
+      '--name', 'heart',
+      '--recipe', 'nope',
+      '--out', join(dir, 'audit'),
+    ])
+    expect(recipe.status).toBe(1)
+    expect(recipe.stderr).toContain('配方')
   })
 })

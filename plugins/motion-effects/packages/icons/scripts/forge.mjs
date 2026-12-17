@@ -72,10 +72,14 @@ async function main() {
     ? String(options.keywords).split(',').map(word => word.trim()).filter(Boolean)
     : [options.name]
   const size = numberOption(options.size, '--size') ?? 32
+  if (size !== 24 && size !== 32)
+    throw new Error('--size 仅支持 24 或 32')
   const duration = numberOption(options.duration, '--duration')
   const amplitude = numberOption(options.amplitude, '--amplitude')
   const stagger = numberOption(options.stagger, '--stagger')
   const samples = numberOption(options.samples, '--samples') ?? 24
+  if (!Number.isInteger(samples) || samples < 12)
+    throw new Error('--samples 必须是 >= 12 的整数')
   const minScore = numberOption(options['min-score'], '--min-score') ?? 80
 
   const svgText = readFileSync(resolve(input), 'utf8')

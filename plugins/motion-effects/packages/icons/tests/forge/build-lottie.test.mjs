@@ -251,6 +251,21 @@ describe('buildForgeAnimation', () => {
     expect(fill.c.k).toEqual([0, 0, 0, 1])
   })
 
+  it('paints stroke above fill for shapes with both fill and stroke', () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <path d="M4 4h16v16H4z" fill="#ff0000" stroke="#0000ff" stroke-width="2"/>
+    </svg>`
+    const animation = buildForgeAnimation(parseSvg(svg), { recipe: 'pulse' }).animation
+    const group = animation.layers[0].shapes[0]
+    expect(group.it.map(item => item.ty)).toEqual(['sh', 'st', 'fl', 'tr'])
+    const svgFrame = renderFrame(animation, animation.op - 1)
+    const fillIndex = svgFrame.indexOf('fill="rgb(255,0,0)"')
+    const strokeIndex = svgFrame.indexOf('stroke="rgb(0,0,255)"')
+    expect(fillIndex).toBeGreaterThan(-1)
+    expect(strokeIndex).toBeGreaterThan(-1)
+    expect(strokeIndex).toBeGreaterThan(fillIndex)
+  })
+
   it('animates real rendered transforms through the existing player', () => {
     const source = parseSvg(FILL_SVG)
     const pop = buildForgeAnimation(source, { recipe: 'pop', duration: 0.6, amplitude: 20 }).animation

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { parseSvg } from '../../scripts/forge/parse-svg.mjs'
 import { buildForgeAnimation } from '../../scripts/forge/build-lottie.mjs'
 import { animatedProp } from '../../scripts/forge/lottie-keyframes.mjs'
-import { renderFrames } from '../../scripts/forge/audit/render.mjs'
+import { normalizeSvg, renderFrames } from '../../scripts/forge/audit/render.mjs'
 import { analyzeFrame } from '../../scripts/forge/audit/geometry.mjs'
 import { auditIcon, validateAnimation } from '../../scripts/forge/audit/audit.mjs'
 
@@ -181,6 +181,25 @@ describe('audit rules', () => {
     const result = auditIcon(animation, { name: 'tilted', recipe: 'swing' })
     expect(result.findings.some(finding => finding.code === 'warn.notAtRest')).toBe(true)
   })
+
+  it('detects a rotated end pose even when the bounding box is unchanged', () => {
+    const triangle = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4 L20 6 L10 20 Z" fill="#000"/></svg>`
+    const animation = build(triangle, { recipe: 'swing' })
+    animation.layers[0].ks.r.k.at(-1).s = [180]
+    const result = auditIcon(animation, { name: 'flipped', recipe: 'swing' })
+    expect(result.findings.some(finding => finding.code === 'warn.notAtRest')).toBe(true)
+  })
+
+  it('does not flag a subtle but visible pulse as still', () => {
+    const animation = build(FILL_SVG, { recipe: 'pulse', amplitude: 2 })
+    const result = auditIcon(animation, { name: 'subtle-pulse', recipe: 'pulse' })
+    expect(result.findings.some(finding => finding.code === 'warn.still')).toBe(false)
+  })
+
+  it('rejects unknown recipes instead of silently skipping recipe rules', () => {
+    const animation = build(FILL_SVG, { recipe: 'pulse' })
+    expect(() => auditIcon(animation, { name: 'typo', recipe: 'pulsee' })).toThrow(/配方/)
+  })
 })
 
 describe('schema validation and render errors', () => {
@@ -211,14 +230,45 @@ describe('schema validation and render errors', () => {
     const result = auditIcon(animation, { name: 'nan' })
     expect(result.findings.some(finding => finding.code === 'error.schema')).toBe(true)
     expect(result.passed).toBe(false)
+
+    const staticOpacity = build(FILL_SVG, { recipe: 'pulse' })
+    staticOpacity.layers[0].ks.o = { a: 0, k: Number.POSITIVE_INFINITY }
+    expect(validateAnimation(staticOpacity).ok).toBe(false)
+    const staticResult = auditIcon(staticOpacity, { name: 'static-infinity' })
+    expect(staticResult.findings).toHaveLength(1)
+    expect(staticResult.findings[0].code).toBe('error.schema')
+
+    const badColor = build(FILL_SVG, { recipe: 'pulse' })
+    const fill = badColor.layers[0].shapes[0].it.find(item => item.ty === 'fl')
+    fill.c.k = [Number.POSITIVE_INFINITY, 0, 0, 1]
+    expect(validateAnimation(badColor).ok).toBe(false)
   })
 
-  it('reports a render/schema error for malformed shape geometry', () => {
+  it('reports error.schema for empty keyframe arrays', () => {
+    const animation = build(FILL_SVG, { recipe: 'pulse' })
+    animation.layers[0].ks.s = { a: 1, k: [] }
+    const result = auditIcon(animation, { name: 'empty-keys' })
+    expect(result.findings[0].code).toBe('error.schema')
+    expect(result.passed).toBe(false)
+  })
+
+  it('reports error.schema for malformed shape geometry', () => {
     const animation = build(FILL_SVG, { recipe: 'pulse' })
     const shape = animation.layers[0].shapes[0].it.find(item => item.ty === 'sh')
     shape.ks.k.v = 'broken'
     const result = auditIcon(animation, { name: 'bad-shape' })
-    expect(result.findings.some(finding => finding.code === 'error.schema' || finding.code === 'error.render')).toBe(true)
+    expect(result.findings.some(finding => finding.code === 'error.schema')).toBe(true)
     expect(result.passed).toBe(false)
+  })
+
+  it('normalizes multiple ids to distinct aliases without collapsing references', () => {
+    const svg = '<svg><defs><clipPath id="abc__1"/><mask id="def__2"/></defs><g clip-path="url(#abc__1)" mask="url(#def__2)"><path d="M0 0h1"/></g></svg>'
+    const normalized = normalizeSvg(svg)
+    expect(normalized).toContain('id="__id1"')
+    expect(normalized).toContain('id="__id2"')
+    expect(normalized).toContain('clip-path="url(#__id1)"')
+    expect(normalized).toContain('mask="url(#__id2)"')
+    expect(normalized).not.toContain('abc__1')
+    expect(normalized).not.toContain('def__2')
   })
 })

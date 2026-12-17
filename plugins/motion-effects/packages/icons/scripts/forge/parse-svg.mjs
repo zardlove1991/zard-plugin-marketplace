@@ -26,6 +26,8 @@ const STYLE_PROPS = new Set([
 const LINE_CAPS = new Set(['butt', 'round', 'square'])
 const LINE_JOINS = new Set(['miter', 'round', 'bevel'])
 const FILL_RULES = new Set(['nonzero', 'evenodd'])
+const UNSUPPORTED_PAINT_ATTRS = ['clip-path', 'mask', 'filter']
+const UNSUPPORTED_STYLE_PROPS = new Set(['clip-path', 'mask', 'filter'])
 
 const IDENTITY = [1, 0, 0, 1, 0, 0]
 
@@ -167,6 +169,8 @@ function parseStyleAttribute(value) {
       throw new Error(`Invalid inline style declaration "${trimmed}"`)
     const property = trimmed.slice(0, colon).trim().toLowerCase()
     const raw = trimmed.slice(colon + 1).trim()
+    if (UNSUPPORTED_STYLE_PROPS.has(property))
+      throw new Error(`不支持内联样式 ${property}，请先把遮罩/裁剪/滤镜效果应用到路径`)
     if (!STYLE_PROPS.has(property))
       continue
     declarations[property] = raw
@@ -265,6 +269,17 @@ function resolvePaint(value) {
   if (text.toLowerCase() === 'inherit')
     return null
   return parseColor(text)
+}
+
+function assertNoUnsupportedPaintEffects(element) {
+  for (const attr of UNSUPPORTED_PAINT_ATTRS) {
+    const value = element.getAttribute(attr)
+    if (value === null)
+      continue
+    const normalized = value.trim().toLowerCase()
+    if (normalized !== '' && normalized !== 'none')
+      throw new Error(`不支持 ${attr}（<${element.localName}>），请先展开为普通路径`)
+  }
 }
 
 function defaultStyle(parent) {
@@ -455,9 +470,13 @@ export function parseSvg(svgText, { size = 32 } = {}) {
     throw new Error(`SVG 根元素必须是 <svg>，实际为 <${root.localName}>`)
   if (root.hasAttribute('class'))
     throw new Error('不支持 class 样式（<svg>），请先把 CSS 内联到 style 或呈现属性')
+  assertNoUnsupportedPaintEffects(root)
+  const rootStyle = readNodeStyle(root, null)
+  const rootTransform = parseTransform(root.getAttribute('transform'))
 
   const viewBox = parseViewBox(root)
   const fit = fitMatrix(viewBox, size)
+  const rootMatrix = multiply(fit.matrix, rootTransform)
   const paths = []
 
   const walk = (element, parentStyle, parentMatrix) => {
@@ -472,6 +491,7 @@ export function parseSvg(svgText, { size = 32 } = {}) {
       throw new Error(`不支持的 SVG 元素 <${tag}>`)
     if (element.hasAttribute('class'))
       throw new Error(`不支持 class 样式（<${tag}>），请先把 CSS 内联到 style 或呈现属性`)
+    assertNoUnsupportedPaintEffects(element)
 
     const style = readNodeStyle(element, parentStyle)
     if (style.display === 'none')
@@ -526,9 +546,8 @@ export function parseSvg(svgText, { size = 32 } = {}) {
     })
   }
 
-  const rootStyle = defaultStyle(null)
   for (const child of Array.from(root.children))
-    walk(child, rootStyle, fit.matrix)
+    walk(child, rootStyle, rootMatrix)
   if (paths.length === 0)
     throw new Error('SVG 中没有可绘制的图形')
   return { size, paths }
