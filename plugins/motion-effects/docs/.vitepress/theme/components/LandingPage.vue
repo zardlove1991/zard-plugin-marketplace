@@ -33,10 +33,10 @@ interface Preset {
 
 const PRESETS: Preset[] = [
   {
-    name: 'Lime',
-    label: '青柠',
-    swatches: ['#c8ff4d', '#8fe36b', '#f4ffb8'],
-    props: { colors: ['#c8ff4d', '#8fe36b', '#f4ffb8'], rainbow: false, intensity: 1, swirl: 3, size: 1, glow: 0 }
+    name: 'Reliable Blue',
+    label: '可靠蓝',
+    swatches: ['#5182ef', '#7ca1f3', '#2563eb'],
+    props: { colors: ['#5182ef', '#7ca1f3', '#2563eb'], rainbow: false, intensity: 1, swirl: 3, size: 1, glow: 0 }
   },
   {
     name: 'Aurora',

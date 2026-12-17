@@ -1,6 +1,8 @@
 /* ============================================================
    Motion Effects · design tokens
-   深色 + 青柠强调色。站点壳、总览、详情页都只从这里取值。
+   深色 + 可靠蓝强调色（取自 w-lian 品牌 CI #2563EB，深色模式用亮蓝 #5182EF）。
+   `--me-lime*` 是历史变量名（青柠时期留下的），值已改为蓝；保留名字以免改动全部引用。
+   站点壳、总览、详情页都只从这里取值。
    ============================================================ */
 
 :root {
@@ -26,13 +28,13 @@
   --me-text-3: #7c8075;
   --me-text-4: #55584f;
 
-  /* ---------- accent ---------- */
-  --me-lime: #c8ff4d;
-  --me-lime-rgb: 200 255 77;
-  --me-lime-hi: #deffa3;
-  --me-lime-ink: #0b0f02;
-  --me-lime-soft: rgb(200 255 77 / 0.12);
-  --me-lime-line: rgb(200 255 77 / 0.34);
+  /* ---------- accent（可靠蓝，取自 w-lian 品牌 CI）---------- */
+  --me-lime: #5182ef;          /* 主强调色：深色模式亮蓝（参考站 --color-info-text） */
+  --me-lime-rgb: 81 130 239;
+  --me-lime-hi: #7ca1f3;       /* hover / 更亮一档（参考站 primary-300） */
+  --me-lime-ink: #0b1224;      /* 压在蓝底上的文字色（深色，参考站深色 primary-foreground） */
+  --me-lime-soft: rgb(81 130 239 / 0.14);
+  --me-lime-line: rgb(81 130 239 / 0.38);
 
   /* ---------- semantic ---------- */
   --me-blue: #8ab4ff;
@@ -80,7 +82,7 @@
   --vp-c-default-soft: var(--me-ghost);
   --vp-c-brand-1: var(--me-lime);
   --vp-c-brand-2: var(--me-lime-hi);
-  --vp-c-brand-3: #b6ea3b;
+  --vp-c-brand-3: #7ca1f3;
   --vp-c-brand-soft: var(--me-lime-soft);
   --vp-c-tip: var(--me-lime);
   --vp-c-warning: var(--me-amber);
@@ -95,7 +97,7 @@
   --vp-button-brand-hover-bg: var(--me-lime-hi);
   --vp-button-brand-active-border: transparent;
   --vp-button-brand-active-text: var(--me-lime-ink);
-  --vp-button-brand-active-bg: #b6ea3b;
+  --vp-button-brand-active-bg: #7ca1f3;
   --vp-button-alt-border: var(--me-line-strong);
   --vp-button-alt-text: var(--me-text-1);
   --vp-button-alt-bg: var(--me-panel);
@@ -109,7 +111,7 @@
   --vp-font-family-mono: var(--me-font-mono);
   --vp-code-block-bg: #0c0c10;
   --vp-code-block-color: var(--me-text-1);
-  --vp-code-line-highlight-color: rgb(200 255 77 / 0.09);
+  --vp-code-line-highlight-color: rgb(81 130 239 / 0.12);
   --vp-code-line-diff-add-color: rgb(120 220 140 / 0.16);
   --vp-code-line-diff-remove-color: rgb(255 120 120 / 0.14);
   --vp-code-lang-color: var(--me-text-3);

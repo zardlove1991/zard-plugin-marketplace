@@ -105,8 +105,8 @@ import { MotionEffectsResolver } from '@motion-effects/vue/resolver'
 
 ```vue
 <HoldButton
-  fill-color="#c8ff4d"
-  fill-text-color="#10130a"
+  fill-color="#5182ef"
+  fill-text-color="#0b1224"
   :hold-time="1600"
   @hold="onDelete"
   @tap="onTap"
@@ -624,7 +624,7 @@ const spark = ref<InstanceType<typeof ClickSpark> | null>(null)
 </script>
 
 <template>
-  <ClickSpark ref="spark" shape="star" spark-color="#c8ff4d" :glow="0.5" :gravity="0.35">
+  <ClickSpark ref="spark" shape="star" spark-color="#5182ef" :glow="0.5" :gravity="0.35">
     <button class="my-button">点一下，看火花</button>
   </ClickSpark>
 </template>
@@ -649,7 +649,7 @@ const active = ref(0)
 </script>
 
 <template>
-  <GooeyNav v-model:active-index="active" :items="items" color="#c8ff4d" />
+  <GooeyNav v-model:active-index="active" :items="items" color="#5182ef" />
 </template>
 ```
 
