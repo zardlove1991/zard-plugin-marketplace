@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    include: ['tests/**/*.spec.ts'],
+    include: ['tests/**/*.spec.ts', 'tests/forge/**/*.test.mjs'],
     setupFiles: ['./tests/setup.ts'],
     restoreMocks: true,
     // 真实帧动画测试在并行负载下接近 5s 默认上限
