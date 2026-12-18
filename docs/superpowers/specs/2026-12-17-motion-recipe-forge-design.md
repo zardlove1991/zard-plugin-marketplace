@@ -77,7 +77,8 @@ SVG 文件
 - 样式继承：`fill`（默认黑，`none`/`transparent` 表示无）、`stroke`（默认无）、`stroke-width`（默认 1）、`stroke-linecap`（butt/round/square）、`stroke-linejoin`（miter/round/bevel）、`opacity`、`fill-opacity`、`stroke-opacity`、`fill-rule`（nonzero/evenodd）。
 - 颜色支持 `#rgb/#rrggbb/#rrggbbaa`、`rgb()/rgba()`、`black`/`white`/`currentColor`/`inherit`；其它命名色或渐变/url 抛错。
 - 坐标归一化：按 `viewBox` 等比缩放到 `size×size` 并居中，描边宽度同步缩放。
-- 一个 SVG 元素对应一个 `ForgePath`；一个 `d` 内多个子路径保留在同一元素/图层里（同一个 `sh` 组内多个 `sh` 项）；`fill-rule=evenodd` 或存在多个闭合填充子路径时 `fl.r = 2`，以保留孔洞效果。
+- 一个 SVG 元素对应一个 `ForgePath`；一个 `d` 内多个子路径保留在同一元素/图层里（同一个 `sh` 组内多个 `sh` 项）；`fl.r` 只跟随源图的 `fill-rule`（`evenodd` → 2，否则 1）。**不要**因为「多个闭合填充子路径」就强行用 evenodd：nonzero 源图里同向嵌套的子路径本来没有洞，强行 evenodd 会挖出不存在的洞。
+- 入场安全区：`--inset <百分比>` 让图形缩小并居中、四周留白，给运动留空间（满幅图形必须有留白才能动）。
 
 ### 4.2 数据结构
 
@@ -125,7 +126,11 @@ SVG 文件
 
 ## 6. 五个动效配方
 
-`duration` 统一为秒，转换为帧数 `F = max(2, round(seconds * 30))`，`op = F`；`--amplitude` 含义随配方（见下表）。多图层时按文档顺序（底层先）施加 `stagger` 帧延迟（默认 1 帧），总 `op = F + (layers - 1) * stagger`。
+`duration` 统一为秒，转换为帧数 `F = max(2, round(seconds * 30))`，`op = F`；`--amplitude` 含义随配方（见下表）。多图层时按文档顺序（底层先）施加 `stagger` 帧延迟，总 `op = lead + F + (layers - 1) * stagger`，其中入场配方（`draw` / `pop`）的 `lead = 1`（第 0 帧保持完整姿态），其余为 0。`stagger` 默认值随配方：入场配方 1 帧，刚性配方 0。
+
+**锚点**：`bounce` / `pulse` / `swing` 是刚性运动，所有图层共用整个图标外接框的中心（`ks.a = ks.p = [iconCx, iconCy, 0]`），多部件图标不会错位；`pop` / `draw` 各图层仍用自己的 bbox 中心。
+
+**幅度收敛**：超出画布的运动会被播放器裁掉，生成时按图形周围的留白把幅度收到能容纳的最大值（`bounce` 看上方留白，`pulse` / `pop` 看缩放余量，`swing` 二分求最大角度），并在 stderr 提示。收敛后不足请求幅度 25% 时直接报错，提示给 SVG 留边或用 `--inset`。`amplitude` 必须是非负数。
 
 | 配方 | 默认时长 | 默认幅度 | 适用 | 轨道 | 语义 |
 | --- | --- | --- | --- | --- | --- |
@@ -135,7 +140,7 @@ SVG 文件
 | `pulse` | 0.67s (20f) | 8（放大百分比） | 任意 | 层 `s`：100→100+amp→100（easeInOut） | 一次呼吸强调 |
 | `swing` | 0.67s (20f) | 12（角度） | 任意 | 层 `r`：`[0 → +amp → -amp*0.7 → +amp*0.35 → 0]`（easeInOut） | 钟摆式衰减回正 |
 
-- 配方元数据同时声明审计预期：`restFrame: 'last'`、`endsVisible: true`、`restAtEnd: true`（用于审计决定检查哪一帧、是否检查急停）；`draw` 额外声明 `requiresStroke: true`。
+- 配方元数据同时声明审计预期：`restFrame: 'last'`、`endsVisible: true`、`restAtEnd: true`（用于审计决定检查哪一帧、是否检查急停）、`enters`（入场配方，首帧多 1 帧保持）、`rigid`（刚性运动，共用图标锚点）、`defaultStagger`；`draw` 额外声明 `requiresStroke: true`。五个配方的 `startsAtRest` 都是 true：`draw` / `pop` 的第 0 帧用保持关键帧（`h: 1`）停在完整姿态。
 - 关键帧时间均为帧单位，按比例落在 `[delay, delay + F - 1]`。播放器只在 `ip <= frame < op` 显示图层，最后一帧可见帧为 `op - 1`，因此配方的最后关键帧统一落在 `delay + (F - 1)`，保证可见末帧即静止姿态（`draw` 为完成姿态）。
 
 ## 7. 自检（`icons:audit`）
@@ -160,19 +165,25 @@ SVG 文件
 | --- | --- | --- |
 | `error.schema` | error/40 | 动画结构校验失败：缺字段、层类型、关键帧时间非单调、数值非有限、`op <= ip` 等；不限制关键帧时间范围（现有图标数据用越出 `[0, op]` 的关键帧做层内偏移，播放器会夹取） |
 | `error.render` | error/40 | 播放器渲染抛错或输出出现 `NaN`/`undefined` |
-| `error.empty` | error/40 | 最后一帧（`restFrame`）没有任何可见路径 |
-| `warn.outOfBounds` | warn/10 | 任一帧包围盒超出画布 `[0,size]` 超过 0.5 单位 |
+| `error.empty` | error/40 | 所有采样帧都没有可见路径；非 loop 图标末帧为空也算（`loop` 图标的首末帧是循环接缝，允许为空） |
+| `error.blankStart` | error/40 | 非 loop 图标的第 0 帧没有任何可见路径：`AnimatedIcon` 触发前停在第 0 帧，等于图标不显示 |
+| `warn.outOfBounds` | warn/25（审计已有图标时 10） | 任一帧包围盒超出画布 `[0,size]` 超过 0.05 单位。出界 = 被播放器裁掉；forge 产物已按留白收敛，单条不过线。已有图标常把画布当视口，只作参考 |
 | `warn.offCenter` | warn/8 | 最后一帧内容中心偏离画布中心超过 `size * 8%` |
 | `warn.small` | warn/12 | 最后一帧内容最大边 < `size * 0.45` |
 | `warn.large` | warn/10 | 最后一帧内容最大边 > `size * 0.92` |
 | `warn.strokeWidth` | warn/5 | 画布单位描边宽度去重后超过 2 种（容差 0.1），或超出 `[1, 4]` |
 | `warn.palette` | warn/4 | 生效颜色超过 2 种（不计透明） |
+| `warn.theme` | warn/4 | 填充色不是纯黑/纯白：`AnimatedIcon` 只替换纯黑填充，这种填充不会跟随主题色 |
+| `warn.heavy` | warn/25 | 图标数据超过 20KB（现有图标单个约 2.7KB）：路径太复杂，按需加载的 chunk 会大一个数量级 |
 | `warn.still` | warn/25 | 所有采样帧的画布空间 `geometrySignature` 相同（完全看不出运动，包括圆形绕中心自转） |
-| `warn.jump` | warn/15 | 某一步 `motionDelta` 大于前后相邻步的 4 倍，且绝对量超过 2 单位（缩放/旋转按等效像素换算） |
+| `warn.jump` | warn/15 | 某一步 `motionDelta` 大于前后相邻步的 4 倍，且绝对量超过 `2 * size / 32` 单位。相邻任一步的可见 path 数发生变化时该步不参与比较（采样点对不上） |
 | `warn.abruptEnd` | warn/8 | 配方声明 `restAtEnd` 时，最后一步 `motionDelta` > 峰值步的 25% |
 | `warn.notAtRest` | warn/8 | 配方声明 `restAtEnd` 时，最后一帧与第一帧的静止姿态不一致（针对从静止开始的 `bounce`/`pulse`/`swing`） |
 
-- 未传 `recipe` 审计已有图标时，跳过配方相关规则（`still` 仍检查，`restFrame` 取最后一帧）。
+- 审计接收图标自带的 `interaction`：`loop` 图标自动播放，首末帧允许为空，也不检查静止姿态类规则（`offCenter` / `small` / `large` / `strokeWidth` / `palette` / `theme`）；其它交互下首帧必须可见。forge 始终传入；`icons:audit` 从数据文件读取，可用 `--interaction` 覆盖。
+- 未传 `recipe` 审计已有图标时，跳过配方相关规则（`still` 仍检查，`restFrame` 取最后一帧），`warn.outOfBounds` 按参考权重 10 计。
+- 图层上的 `clipPath` / `mask` 按外接框近似参与测量：被裁掉的部分不算可见、不算出界；根节点的画布裁剪不参与（出界检测靠的就是画布外的部分）。
+- `motionDelta` 取同一路径采样点的双向最近距离（不依赖采样点顺序，描边窗口沿路径滑动时不会被当成位移）。
 - 只警告不自动改数据；CLI 默认在 audit 失败时拒绝 `--install`。
 
 ### 7.3 报告产物
@@ -196,7 +207,8 @@ pnpm --filter @motion-effects/icons icons:forge -- <input.svg> \
 ```
 
 - `--recipe <draw|pop|bounce|pulse|swing>` 必填；`--name` 必填且 kebab-case；`--title`/`--category`/`--interaction`/`--keywords` 有默认值（标题由 name 派生、分类 `Other`、交互 `hover-replay`、关键词含 name）。
-- `--size` 默认 32；`--stagger` 默认 1（帧）；`--no-audit` 跳过自检（仅调试）；`--min-score` 默认 80。
+- `--size` 默认 32；`--inset <百分比>` 四周预留安全区（默认 0，范围 `[0, 40)`）；`--stagger` 默认随配方（入场配方 1 帧，刚性配方 0）；`--no-audit` 跳过自检（仅调试，与 `--install` 同用时必须加 `--force`）；`--min-score` 默认 80。
+- 未知选项直接报错（拼错的选项不会被静默忽略）；`--title` / `--category` / `--interaction` 在写出前就校验，不只在 `--install` 时校验。进度与提示走 stderr，stdout 只在既没有 `--out` 也没有 `--install` 时输出图标 JSON。
 - 默认流程：解析 SVG → 构建 Lottie → 审计（失败则非零退出，不写文件）→ 写 `--out` JSON。
 - `--install`：额外写入 `packages/icons-data/data/<name>.json`，向 `catalog.json` 追加 `{name,title,category,interaction,keywords}`；data 与 catalog 均保持现有**单行 minified JSON**格式。目标已存在且未传 `--force` 时报错。打印/提示后续命令：`pnpm --filter @motion-effects/icons icons:gen`、`pnpm --filter @motion-effects/icons icons:check`，文档站索引为 `pnpm --filter motion-effects-docs icons:index`（该脚本属于 docs 包，不是 icons 包）。
 - 输出 JSON 结构：`{ name, title, category, interaction, keywords, animation }`；由审计的 `error.schema` 结构校验兜底（仓库目前没有独立 `validate` 函数，不假设它存在）。
@@ -210,7 +222,7 @@ pnpm --filter @motion-effects/icons icons:audit -- --file out/spark.json --out c
 pnpm --filter @motion-effects/icons icons:audit -- --name heart --out check-out/heart
 ```
 
-- `--file` 或 `--name` 二选一；`--samples` 默认 24；`--min-score` 默认 80；`--recipe` 可显式指定配方用于额外规则；无 recipe 时按通用规则审计。
+- `--file` 或 `--name` 二选一；`--samples` 默认 24；`--min-score` 默认 80；`--recipe` 可显式指定配方用于额外规则；无 recipe 时按通用规则审计。图标自带的 `interaction` 从数据文件读取，`--interaction` 可覆盖。
 - 退出码：通过 0，未通过 1。
 
 ## 9. 测试与验收
@@ -233,3 +245,27 @@ pnpm --filter @motion-effects/icons icons:audit -- --name heart --out check-out/
 - 组合修饰层（badge/slash/dot）与主题调色板（参考 kubai 的 layered 生成思路）。
 - 导出静态 SVG 首/末帧到文档站或搜索索引。
 - 浏览器预览页只做只读画廊（按 recipe/story 过滤），不做编辑器。
+
+## 11. 修订记录（2026-12-18）
+
+实现完成后做了一轮评审，按评审结论改了下面这些；上文各节已同步。
+
+**产出质量（设计稿原先没覆盖）**
+
+1. **`pop` / `draw` 首帧可见**。原先第 0 帧是隐藏的，而 `AnimatedIcon` 触发前停在第 0 帧，图标在第一次悬停前不显示（`hover` 交互移开还会消失，减少动态效果的用户永远看不到）。现在入场配方用保持关键帧（`h: 1`）在第 0 帧停住完整姿态，下一帧隐藏后入场，总时长多 1 帧；`startsAtRest` 全部为 true。
+2. **刚性配方共用图标锚点**。原先每层绕自己的 bbox 中心变换，多部件图标会错位（挂锁摆动 12° 时锁梁相对锁体横移约 2 个画布单位）。现在 `bounce` / `pulse` / `swing` 共用整个图标外接框的中心，默认 `stagger = 0`。
+3. **幅度按留白收敛**。原先出界只扣 10 分，被裁切也能过（`trash-2` 默认 `bounce` 超 1.67 仍 90 分）。现在生成时把幅度收到留白能容纳的最大值，不足请求幅度 25% 时报错；新增 `--inset` 给满幅图形预留安全区。审计侧出界容差从 0.5 收到 0.05，forge 产物出界单条不过线。
+
+**审计**
+
+4. 新增 `error.blankStart`、`warn.theme`、`warn.heavy`；审计接收 `interaction`，loop 图标的首末帧接缝不再判错。
+5. 测量时把图层上的 `clipPath` / `mask` 按外接框近似计入；`motionDelta` 改为双向最近距离；相邻步 path 数变化时不参与跳变比较。现有 300 个图标的基线从 277/300 通过、4 个 `error.empty` 变为 292/300 通过、0 个 error，并用测试锁定。
+6. 描边范围、跳变阈值等绝对阈值按画布大小等比缩放（`--size 24`）。
+
+**CLI 与解析**
+
+7. 未知选项报错；`amplitude` 必须非负（`pop --amplitude -150` 会让图标镜像且审计看不出来）；`--title` / `--category` / `--interaction` 写出前就校验；`--no-audit` 与 `--install` 同用时必须加 `--force`。
+8. 不再静默改写输入：支持用户单位的 `transform-origin`、`paint-order`、`stroke-miterlimit`、`preserveAspectRatio` 的 `meet` / `slice`、`currentColor` 取 `color`；内联 `style` 里的 `transform`、关键字/百分比 `transform-origin`、`preserveAspectRatio="none"` 报错；没有描边的 `<line>` 不生成图层。
+9. 产物坐标保留 3 位小数（体积约减半）；`tests/animated-icon.spec.ts` 不再写死 300 个图标；`check-out/` 进了 `.gitignore`；stdout 只输出图标 JSON。
+
+**还没做**：这几项改动的观感验收（设计稿 §9.7 要求的 10 个代表性 SVG × 接触表）需要在真实浏览器里重做一遍，目前只有测试覆盖。
