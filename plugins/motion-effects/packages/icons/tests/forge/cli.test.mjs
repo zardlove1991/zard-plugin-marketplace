@@ -291,6 +291,49 @@ describe('CLI', () => {
     expect(JSON.parse(readFileSync(catalogPath, 'utf8')).icons).toHaveLength(1)
   })
 
+  it('recolours the generated animation with --color', () => {
+    const dir = tempDir('forge-cli-color-')
+    const out = join(dir, 'spark.json')
+    const result = runNode(forgeScript, [
+      resolve(fixtures, 'spark.svg'),
+      '--name', 'spark',
+      '--recipe', 'pop',
+      '--color', '#03bbfa',
+      '--out', out,
+      '--report-dir', join(dir, 'report'),
+    ])
+    expect(result.status, result.stderr).toBe(0)
+    const fill = JSON.parse(readFileSync(out, 'utf8')).animation.layers[0].shapes[0].it.find(item => item.ty === 'fl')
+    expect(fill.c.k[0]).toBeCloseTo(3 / 255, 6)
+    expect(fill.c.k[1]).toBeCloseTo(187 / 255, 6)
+    expect(fill.c.k[2]).toBeCloseTo(250 / 255, 6)
+  })
+
+  it('turns gradient paints into pure black with --themeable', () => {
+    const dir = tempDir('forge-cli-themeable-')
+    const out = join(dir, 'gradient-square.json')
+    const base = [
+      resolve(fixtures, 'gradient-square.svg'),
+      '--name', 'gradient-square',
+      '--recipe', 'pop',
+      '--out', out,
+      '--report-dir', join(dir, 'report'),
+    ]
+    const fillOf = () => JSON.parse(readFileSync(out, 'utf8')).animation.layers[0].shapes[0].it.find(item => item.ty === 'fl')
+
+    // 默认：取渐变第一个色标 #03bbfa 近似成纯色，并给出提示
+    const plain = runNode(forgeScript, base)
+    expect(plain.status, plain.stderr).toBe(0)
+    expect(plain.stderr).toContain('已近似为 #03bbfa')
+    expect(fillOf().c.k[0]).toBeCloseTo(3 / 255, 6)
+
+    // --themeable：改成纯黑，跟随主题色
+    const themed = runNode(forgeScript, [...base, '--themeable'])
+    expect(themed.status, themed.stderr).toBe(0)
+    expect(themed.stderr).toContain('纯黑 #000')
+    expect(fillOf().c.k).toEqual([0, 0, 0, 1])
+  })
+
   it('refuses a full-bleed icon until --inset reserves a safe area', () => {
     const dir = tempDir('forge-cli-inset-')
     const base = [

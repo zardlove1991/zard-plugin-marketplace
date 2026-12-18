@@ -28,6 +28,79 @@ describe('parseSvg', () => {
     expect(source.paths[1].style.fill).toBeNull()
   })
 
+  it('approximates gradient fills with their first stop colour and reports a warning', () => {
+    const source = parseSvg(strokeSvg(
+      '<defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs>'
+      + '<path d="M0 0h10v10H0z" fill="url(#g)"/>',
+    ))
+    expect(source.paths[0].style.fill).toEqual([1, 0, 0, 1])
+    expect(source.warnings).toHaveLength(1)
+    expect(source.warnings[0]).toMatch(/渐变/)
+    expect(source.warnings[0]).toMatch(/#g/)
+    expect(source.warnings[0]).toMatch(/#ff0000/)
+  })
+
+  it('inherits gradient stops through href and applies stop-opacity', () => {
+    const source = parseSvg(strokeSvg(
+      '<defs>'
+      + '<linearGradient id="base"><stop offset="0" stop-color="rgb(0, 128, 255)" stop-opacity="0.5"/></linearGradient>'
+      + '<radialGradient id="g" href="#base"/>'
+      + '</defs><path d="M0 0h10v10H0z" fill="url(#g)"/>',
+    ))
+    expect(source.paths[0].style.fill.slice(0, 3)).toEqual([0, 128 / 255, 1])
+    expect(source.paths[0].style.fill[3]).toBeCloseTo(0.5, 6)
+    expect(source.warnings[0]).toMatch(/#g/)
+  })
+
+  it('approximates pattern fills with their first solid colour', () => {
+    const source = parseSvg(strokeSvg(
+      '<defs><pattern id="p" width="4" height="4"><rect width="4" height="4" fill="#00ff00"/></pattern></defs>'
+      + '<path d="M0 0h10v10H0z" fill="url(#p)"/>',
+    ))
+    expect(source.paths[0].style.fill).toEqual([0, 1, 0, 1])
+    expect(source.warnings).toHaveLength(1)
+    expect(source.warnings[0]).toMatch(/图案/)
+    expect(source.warnings[0]).toMatch(/#p/)
+    expect(source.warnings[0]).toMatch(/#00ff00/)
+  })
+
+  it('recolours every visible paint with forceColor while keeping fill="none"', () => {
+    const source = parseSvg(strokeSvg(
+      '<path d="M0 0h10v10H0z" fill="#000" stroke="#000" stroke-width="2"/>'
+      + '<path d="M0 0h10" fill="none" stroke="#00ff00" stroke-width="2"/>',
+    ), { forceColor: '#ff0000' })
+    expect(source.paths[0].style.fill).toEqual([1, 0, 0, 1])
+    expect(source.paths[0].style.stroke).toEqual([1, 0, 0, 1])
+    expect(source.paths[1].style.fill).toBeNull()
+    expect(source.paths[1].style.stroke).toEqual([1, 0, 0, 1])
+  })
+
+  it('forceColor replaces gradients with the chosen colour and says so', () => {
+    const source = parseSvg(strokeSvg(
+      '<defs><linearGradient id="g"><stop offset="0" stop-color="#03bbfa"/></linearGradient></defs>'
+      + '<path d="M0 0h10v10H0z" fill="url(#g)"/>',
+    ), { forceColor: '#ff0000' })
+    expect(source.paths[0].style.fill).toEqual([1, 0, 0, 1])
+    expect(source.warnings[0]).toMatch(/渐变/)
+    expect(source.warnings[0]).toMatch(/#ff0000/)
+    expect(source.warnings[0]).not.toMatch(/近似/)
+  })
+
+  it('can turn gradient and pattern paints into themeable pure black', () => {
+    const source = parseSvg(strokeSvg(
+      '<defs><linearGradient id="g"><stop offset="0" stop-color="#03bbfa"/></linearGradient><pattern id="p"/></defs>'
+      + '<path d="M0 0h10v10H0z" fill="url(#g)" stroke="url(#p)"/>',
+    ), { paintServerFallback: 'black' })
+    expect(source.paths[0].style.fill).toEqual([0, 0, 0, 1])
+    expect(source.paths[0].style.stroke).toEqual([0, 0, 0, 1])
+    expect(source.warnings).toHaveLength(2)
+    expect(source.warnings.every(warning => warning.includes('纯黑'))).toBe(true)
+  })
+
+  it('still rejects url() references without a matching definition', () => {
+    expect(() => parseSvg(strokeSvg('<path d="M0 0h10v10H0z" fill="url(#missing)"/>'))).toThrow(/missing|找不到/)
+  })
+
   it('parses colors with exact channel division', () => {
     const source = parseSvg(strokeSvg(
       '<path d="M0 0h10v10H0z" fill="#ff0000"/>'

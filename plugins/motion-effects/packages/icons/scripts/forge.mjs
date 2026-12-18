@@ -7,6 +7,7 @@ import { parseArgs, numberOption } from './forge/args.mjs'
 import { parseSvg } from './forge/parse-svg.mjs'
 import { buildForgeAnimation } from './forge/build-lottie.mjs'
 import { auditIcon } from './forge/audit/audit.mjs'
+import { ensureNodeDocument } from './forge/audit/node-document.mjs'
 import { writeReport } from './forge/audit/report.mjs'
 import { installIcon, INTERACTIONS, NAME_RE } from './forge/install.mjs'
 import { listRecipes } from './forge/recipes/index.mjs'
@@ -30,6 +31,8 @@ function usage() {
   --stagger <帧>            多图层帧延迟，默认：入场配方 1、其余 0
   --size <24|32>            默认 32
   --inset <百分比>          四周预留安全区（给运动留空间），默认 0，范围 [0, 40)
+  --themeable               渐变/图案填充改成纯黑，跟随 AnimatedIcon 主题色
+  --color <颜色>            统一替换填充/描边颜色（#rrggbb / rgb() / black / white），不传保持原色
   --out <文件>              输出图标数据 JSON（单行）
   --install                 写入 icons-data 的 data/ 与 catalog.json
   --data-dir <目录>         配合 --install 覆盖 data 目录
@@ -53,14 +56,14 @@ function titleize(name) {
 const OPTIONS = [
   'name', 'recipe',
   'title', 'category', 'interaction', 'keywords',
-  'duration', 'amplitude', 'stagger', 'size', 'inset',
+  'duration', 'amplitude', 'stagger', 'size', 'inset', 'themeable', 'color',
   'out', 'install', 'data-dir', 'catalog', 'force',
   'no-audit', 'min-score', 'samples', 'report-dir', 'keep-frames', 'help',
 ]
 
 async function main() {
   const { positionals, options } = parseArgs(process.argv.slice(2), {
-    booleans: new Set(['install', 'force', 'no-audit', 'keep-frames', 'help']),
+    booleans: new Set(['install', 'force', 'no-audit', 'keep-frames', 'help', 'themeable']),
     known: new Set(OPTIONS),
   })
   if (options.help) {
@@ -108,7 +111,14 @@ async function main() {
   const minScore = numberOption(options['min-score'], '--min-score') ?? 80
 
   const svgText = readFileSync(resolve(input), 'utf8')
-  const source = parseSvg(svgText, { size, inset })
+  const source = parseSvg(svgText, {
+    size,
+    inset,
+    paintServerFallback: options.themeable ? 'black' : 'first-stop',
+    forceColor: options.color ?? null,
+  })
+  for (const warning of source.warnings ?? [])
+    log(`[forge] 提示：${warning}`)
   const { animation, recipeMeta } = buildForgeAnimation(source, { recipe: options.recipe, duration, amplitude, stagger })
   const data = { name: options.name, title, category, interaction, keywords, animation }
   if (inset > 0)
@@ -117,6 +127,8 @@ async function main() {
     log(`[forge] ${options.recipe} 幅度 ${recipeMeta.requestedAmplitude} → ${Number(recipeMeta.amplitude.toFixed(2))}（按画布留白收敛，避免被裁切）`)
 
   if (!options['no-audit']) {
+    // Node 环境没有全局 document，审计渲染前先准备一个
+    ensureNodeDocument()
     const result = auditIcon(animation, { name: options.name, recipe: options.recipe, interaction, samples, minScore })
     const reportDir = options['report-dir'] ? resolve(options['report-dir']) : resolve('check-out', options.name)
     writeReport(result, reportDir, { keepFrames: Boolean(options['keep-frames']) })

@@ -71,11 +71,12 @@ SVG 文件
 ### 4.1 支持范围
 
 - 文本输入：`<svg>` 含 `viewBox`（或 `width/height`）；目标画布默认 32×32，可用 `--size 24|32`。
-- 图形：`path`、`rect`（支持 `rx/ry` 圆角）、`circle`、`ellipse`、`line`、`polyline`、`polygon`；忽略 `defs`/`title`/`desc`；遇到 `text`、`image`、`use`、`symbol`、`mask`、`clipPath`、`filter`、渐变/pattern、`stroke-dasharray` 时抛错并说明不支持，不静默忽略。
+- 图形：`path`、`rect`（支持 `rx/ry` 圆角）、`circle`、`ellipse`、`line`、`polyline`、`polygon`；忽略 `defs`/`title`/`desc`；遇到 `text`、`image`、`use`、`symbol`、`mask`、`clipPath`、`filter`、`stroke-dasharray` 时抛错并说明不支持，不静默忽略。
 - 变换：支持元素及祖先 `<g>` 的 `translate`、`scale`、`rotate`、`matrix`、`skewX/skewY`，烘焙进路径坐标。
 - 样式来源：元素及祖先的呈现属性（`fill`、`stroke` 等）和**内联 `style="..."` 属性**；不支持 `<style>` 标签或 `class` 选择器（遇到带 `class` 或 `<style>` 时抛错提示先内联）。`opacity` 按父级 opacity 相乘近似处理（不模拟 SVG 组合透明度的分组合成）。
 - 样式继承：`fill`（默认黑，`none`/`transparent` 表示无）、`stroke`（默认无）、`stroke-width`（默认 1）、`stroke-linecap`（butt/round/square）、`stroke-linejoin`（miter/round/bevel）、`opacity`、`fill-opacity`、`stroke-opacity`、`fill-rule`（nonzero/evenodd）。
-- 颜色支持 `#rgb/#rrggbb/#rrggbbaa`、`rgb()/rgba()`、`black`/`white`/`currentColor`/`inherit`；其它命名色或渐变/url 抛错。
+- 颜色支持 `#rgb/#rrggbb/#rrggbbaa`、`rgb()/rgba()`、`black`/`white`/`currentColor`/`inherit`；其它命名色抛错。
+- 渐变 / pattern 填充：图标只支持纯色，`linearGradient`/`radialGradient` 取第一个可用色标（支持 `href`/`xlink:href` 继承与 `stop-opacity`），`pattern` 取内容里第一个纯色，近似为纯色并把说明记入 `ForgeSource.warnings`；传入 `paintServerFallback: 'black'`（CLI 的 `--themeable`、在线生成面板的勾选项）时改把渐变/图案当纯黑 `#000` 处理以便跟随主题色。传入 `forceColor`（CLI 的 `--color`、在线生成面板的「图标颜色」）时所有可见填充/描边统一换成该颜色（`fill="none"` 保持无填充），渐变的提示也改为「已统一为 #xxx」。`url(#id)` 找不到定义或渐变没有可用色标时抛错。
 - 坐标归一化：按 `viewBox` 等比缩放到 `size×size` 并居中，描边宽度同步缩放。
 - 一个 SVG 元素对应一个 `ForgePath`；一个 `d` 内多个子路径保留在同一元素/图层里（同一个 `sh` 组内多个 `sh` 项）；`fl.r` 只跟随源图的 `fill-rule`（`evenodd` → 2，否则 1）。**不要**因为「多个闭合填充子路径」就强行用 evenodd：nonzero 源图里同向嵌套的子路径本来没有洞，强行 evenodd 会挖出不存在的洞。
 - 入场安全区：`--inset <百分比>` 让图形缩小并居中、四周留白，给运动留空间（满幅图形必须有留白才能动）。
@@ -207,7 +208,7 @@ pnpm --filter @motion-effects/icons icons:forge -- <input.svg> \
 ```
 
 - `--recipe <draw|pop|bounce|pulse|swing>` 必填；`--name` 必填且 kebab-case；`--title`/`--category`/`--interaction`/`--keywords` 有默认值（标题由 name 派生、分类 `Other`、交互 `hover-replay`、关键词含 name）。
-- `--size` 默认 32；`--inset <百分比>` 四周预留安全区（默认 0，范围 `[0, 40)`）；`--stagger` 默认随配方（入场配方 1 帧，刚性配方 0）；`--no-audit` 跳过自检（仅调试，与 `--install` 同用时必须加 `--force`）；`--min-score` 默认 80。
+- `--size` 默认 32；`--inset <百分比>` 四周预留安全区（默认 0，范围 `[0, 40)`）；`--themeable` 把渐变/图案填充改成纯黑，跟随主题色；`--color <颜色>` 统一替换填充/描边颜色（`#rrggbb` / `rgb()` / `black` / `white`），不传保持原色；`--stagger` 默认随配方（入场配方 1 帧，刚性配方 0）；`--no-audit` 跳过自检（仅调试，与 `--install` 同用时必须加 `--force`）；`--min-score` 默认 80。
 - 未知选项直接报错（拼错的选项不会被静默忽略）；`--title` / `--category` / `--interaction` 在写出前就校验，不只在 `--install` 时校验。进度与提示走 stderr，stdout 只在既没有 `--out` 也没有 `--install` 时输出图标 JSON。
 - 默认流程：解析 SVG → 构建 Lottie → 审计（失败则非零退出，不写文件）→ 写 `--out` JSON。
 - `--install`：额外写入 `packages/icons-data/data/<name>.json`，向 `catalog.json` 追加 `{name,title,category,interaction,keywords}`；data 与 catalog 均保持现有**单行 minified JSON**格式。目标已存在且未传 `--force` 时报错。打印/提示后续命令：`pnpm --filter @motion-effects/icons icons:gen`、`pnpm --filter @motion-effects/icons icons:check`，文档站索引为 `pnpm --filter motion-effects-docs icons:index`（该脚本属于 docs 包，不是 icons 包）。
@@ -267,5 +268,6 @@ pnpm --filter @motion-effects/icons icons:audit -- --name heart --out check-out/
 7. 未知选项报错；`amplitude` 必须非负（`pop --amplitude -150` 会让图标镜像且审计看不出来）；`--title` / `--category` / `--interaction` 写出前就校验；`--no-audit` 与 `--install` 同用时必须加 `--force`。
 8. 不再静默改写输入：支持用户单位的 `transform-origin`、`paint-order`、`stroke-miterlimit`、`preserveAspectRatio` 的 `meet` / `slice`、`currentColor` 取 `color`；内联 `style` 里的 `transform`、关键字/百分比 `transform-origin`、`preserveAspectRatio="none"` 报错；没有描边的 `<line>` 不生成图层。
 9. 产物坐标保留 3 位小数（体积约减半）；`tests/animated-icon.spec.ts` 不再写死 300 个图标；`check-out/` 进了 `.gitignore`；stdout 只输出图标 JSON。
+10. 渐变 / pattern 填充不再直接报错：取第一个可用色标或图案里的第一个纯色近似为纯色，通过 `ForgeSource.warnings` 提示，在线生成面板会显示这条提示。
 
 **还没做**：这几项改动的观感验收（设计稿 §9.7 要求的 10 个代表性 SVG × 接触表）需要在真实浏览器里重做一遍，目前只有测试覆盖。

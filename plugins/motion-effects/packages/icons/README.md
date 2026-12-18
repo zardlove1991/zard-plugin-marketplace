@@ -129,14 +129,15 @@ pnpm --filter motion-effects-docs icons:index
 - **锚点与交错**：`bounce` / `pulse` / `swing` 是刚性运动，所有图层共用整个图标外接框的中心做锚点、默认同时动（`--stagger` 默认 0），多部件图标不会错位。`draw` / `pop` 各图层按文档顺序交错入场（`--stagger` 默认 1 帧）。
 - **幅度按留白收敛**：超出画布的运动会被播放器裁掉，所以生成时自动把幅度收到图形周围留白能容纳的范围，并在 stderr 提示（如 `bounce 幅度 3 → 1.33`）。收敛后不足请求幅度的 1/4 时直接报错，提示给 SVG 留边或用 `--inset`。
 
-通用参数：`--duration`（秒）、`--amplitude`、`--stagger`（多图层帧延迟）、`--size`（24/32，默认 32）、`--inset`（四周预留安全区的百分比，默认 0，范围 `[0, 40)`；满幅图形必须留，否则任何运动都会出界）、`--interaction`（默认 `hover-replay`）、`--samples`、`--report-dir`、`--keep-frames`、`--force`、`--no-audit`（仅调试，与 `--install` 同用时必须加 `--force`）。未知选项会直接报错，不会带着默认值继续。
+通用参数：`--duration`（秒）、`--amplitude`、`--stagger`（多图层帧延迟）、`--size`（24/32，默认 32）、`--inset`（四周预留安全区的百分比，默认 0，范围 `[0, 40)`；满幅图形必须留，否则任何运动都会出界）、`--themeable`（渐变/图案填充转纯黑，跟随主题色）、`--color`（统一替换填充/描边颜色，如 `--color "#03bbfa"`；不传保持原色）、`--interaction`（默认 `hover-replay`）、`--samples`、`--report-dir`、`--keep-frames`、`--force`、`--no-audit`（仅调试，与 `--install` 同用时必须加 `--force`）。未知选项会直接报错，不会带着默认值继续。
 
 ### 输入 SVG 支持范围与限制
 
 - 支持：`path` / `rect`（含圆角 `rx`/`ry`）/ `circle` / `ellipse` / `line` / `polyline` / `polygon`，表现属性与内联 `style`、继承、`transform`（含用户单位的 `transform-origin`）、`opacity`、`fill-rule`、`stroke-linecap` / `stroke-linejoin` / `stroke-miterlimit`、`paint-order`、`currentColor`（取 `color` 属性）、`preserveAspectRatio`（`meet` / `slice` 与对齐）；viewBox 按比例适配并居中到目标画布。
-- 不支持（会报错）：`class` / `<style>` / CSS 选择器、`stroke-dasharray`、渐变、pattern、clipPath/mask、`<use>`、`<text>`、滤镜等；内联 `style` 里的 `transform`、关键字或百分比形式的 `transform-origin`、`preserveAspectRatio="none"`、未知颜色也都会报错，不会被静默忽略。没有描边的 `<line>` 在 SVG 里本来就不显示，不会生成图层。
+- 渐变 / pattern 填充：图标只支持纯色，默认取渐变第一个可用色标（支持 `href` 继承与 `stop-opacity`）或图案里第一个纯色近似成纯色，并给出提示；加 `--themeable` 则直接改成纯黑 `#000`，跟随 `AnimatedIcon` 主题色。`url(#id)` 找不到定义或渐变没有可用色标时（非 `--themeable`）仍会报错。
+- 不支持（会报错）：`class` / `<style>` / CSS 选择器、`stroke-dasharray`、clipPath/mask、`<use>`、`<text>`、滤镜等；内联 `style` 里的 `transform`、关键字或百分比形式的 `transform-origin`、`preserveAspectRatio="none"`、未知颜色也都会报错，不会被静默忽略。没有描边的 `<line>` 在 SVG 里本来就不显示，不会生成图层。
 - 一个图标只应用一个配方，不能逐层指定不同动画。
-- 主题色：`AnimatedIcon` 只把纯黑填充（`#000`）和描边换成主题色。填充用了别的颜色（如 `#333`）时审计会给出 `warn.theme` 提示。
+- 主题色：`AnimatedIcon` 只把纯黑填充（`#000`）和描边换成主题色。填充用了别的颜色（如 `#333`）时审计会给出 `warn.theme` 提示。需要固定图标颜色时用 `--color` 统一替换填充/描边颜色（`--color "#03bbfa"`）；`--color` 留空保持 SVG 原色。
 - `draw` 不支持带填充的路径；需要描边时请先把 SVG 转为纯描边，填充图标改用 `pop` / `bounce` / `pulse` / `swing`。
 - 同一路径内的多个子路径在 `draw` 中会同时绘制（播放器按 `sh` 整体裁剪），不会按子路径依次绘制。
 

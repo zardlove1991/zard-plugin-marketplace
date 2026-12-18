@@ -1,13 +1,9 @@
-import { JSDOM } from 'jsdom'
 import { loadAnimation } from '../../../src/lottie/player.js'
 
-let dom = null
-
 export function ensureDocument() {
-  if (!globalThis.document) {
-    dom ??= new JSDOM('<!doctype html><html><body></body></html>')
-    globalThis.document = dom.window.document
-  }
+  // 浏览器里用全局 document；Node 环境由入口脚本先调用 ensureNodeDocument()（见 node-document.mjs）
+  if (!globalThis.document)
+    throw new Error('当前环境没有 document：Node 里请先调用 ensureNodeDocument() 准备 DOM')
   return globalThis.document
 }
 

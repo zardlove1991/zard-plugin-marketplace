@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import process from 'node:process'
 import { parseArgs, numberOption } from './forge/args.mjs'
 import { auditIcon } from './forge/audit/audit.mjs'
+import { ensureNodeDocument } from './forge/audit/node-document.mjs'
 import { writeReport } from './forge/audit/report.mjs'
 import { getRecipe } from './forge/recipes/index.mjs'
 
@@ -67,6 +68,8 @@ async function main() {
   if (recipe)
     getRecipe(recipe)
   const interaction = options.interaction ?? iconInteraction
+  // Node 环境没有全局 document，审计渲染前先准备一个
+  ensureNodeDocument()
   const result = auditIcon(animation, { name, recipe, interaction, samples, minScore })
   const reportDir = options.out ? resolve(options.out) : resolve('check-out', name)
   writeReport(result, reportDir, { keepFrames: Boolean(options['keep-frames']) })
