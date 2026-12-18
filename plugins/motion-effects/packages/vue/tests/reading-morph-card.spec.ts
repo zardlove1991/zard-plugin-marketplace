@@ -63,8 +63,8 @@ describe('ReadingMorphCard 组件', () => {
     const wrapper = mountCard()
     expect(wrapper.find('.rmc-card').exists()).toBe(true)
     expect(wrapper.findAll('.rmc-ghost')).toHaveLength(2)
-    expect(wrapper.find('.rmc-card').attributes('aria-label')).toContain('Cinderwake')
-    expect(wrapper.find('.rmc-ghost-a .rmc-t').text()).toBe('Cinderwake')
+    expect(wrapper.find('.rmc-card').attributes('aria-label')).toContain('余烬之岸')
+    expect(wrapper.find('.rmc-ghost-a .rmc-t').text()).toBe('余烬之岸')
     wrapper.unmount()
   })
 

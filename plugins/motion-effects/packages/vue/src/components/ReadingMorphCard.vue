@@ -30,15 +30,15 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  title: 'Cinderwake',
-  author: 'by Tamsin Ardell',
+  title: '余烬之岸',
+  author: '文 / 谭新·阿德尔',
   synopsis:
-    'Sent to carry the last lantern across the ash coast, a ferrywoman follows a light that burns inside the fog itself, toward a shore that remembers everyone who failed to cross, and keeps their names in the tide for whoever comes next.',
+    '渡船女受命带着最后一盏灯穿过灰烬海岸，循着雾中自燃的光，走向一处记得所有渡海失败者的岸，把他们的名字留在潮汐里，交给后来的人。',
   stats: () => [
-    { value: '38%', label: 'Progress' },
-    { value: '31 min', label: 'Avg. Session' },
-    { value: '164', label: 'Pages Read' },
-    { value: 'Yesterday', label: 'Last Read', restOnly: true }
+    { value: '38%', label: '阅读进度' },
+    { value: '31 分钟', label: '平均时长' },
+    { value: '164', label: '已读页数' },
+    { value: '昨天', label: '上次阅读', restOnly: true }
   ],
   scenes: () => [
     { src: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1200&q=80', alt: '雾中山谷的晨光' },
@@ -47,7 +47,7 @@ const props = withDefaults(defineProps<Props>(), {
     { src: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80', alt: '穿过森林的光' },
     { src: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80', alt: '星空下的雪山' }
   ],
-  resumeLabel: 'Resume Reading',
+  resumeLabel: '继续阅读',
   open: undefined,
   width: '460px',
   height: '544px',
@@ -168,7 +168,7 @@ defineExpose({ go, goTo })
     <div ref="ghostA" class="rmc-ghost rmc-ghost-a" aria-hidden="true">
       <div class="rmc-head">
         <div class="rmc-headtxt">
-          <span class="rmc-t" style="font-size: 25">{{ title }}</span>
+          <span class="rmc-t" style="font-size: 25px">{{ title }}</span>
           <span class="rmc-a">{{ author }}</span>
         </div>
         <span class="rmc-gbtn">{{ resumeLabel }}</span>
@@ -187,7 +187,7 @@ defineExpose({ go, goTo })
     <div ref="ghostB" class="rmc-ghost rmc-ghost-b" aria-hidden="true">
       <div class="rmc-gframe" />
       <div class="rmc-body">
-        <span class="rmc-t" style="font-size: 29">{{ title }}</span>
+        <span class="rmc-t" style="font-size: 29px">{{ title }}</span>
         <span class="rmc-a">{{ author }}</span>
         <p class="rmc-syn">{{ synopsis }}</p>
         <div class="rmc-foot">

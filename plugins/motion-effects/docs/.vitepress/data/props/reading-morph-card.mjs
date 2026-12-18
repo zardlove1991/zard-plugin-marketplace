@@ -20,10 +20,10 @@ export default {
     fontHref: '字体样式表'
   },
   props: [
-    p('title', 'string', 'Cinderwake', '书名', 'text', { example: true }),
-    p('author', 'string', 'by Tamsin Ardell', '作者（含 by 前缀）', 'text', { example: true }),
-    p('synopsis', 'string', 'Sent to carry the last lantern across the ash coast…', '亮面显示的简介', 'text', { example: true, usage: false }),
-    p('resumeLabel', 'string', 'Resume Reading', '继续阅读按钮文案', 'text', { example: true }),
+    p('title', 'string', '余烬之岸', '书名', 'text', { example: true }),
+    p('author', 'string', '文 / 谭新·阿德尔', '作者', 'text', { example: true }),
+    p('synopsis', 'string', '渡船女受命带着最后一盏灯穿过灰烬海岸……', '亮面显示的简介', 'text', { example: true, usage: false }),
+    p('resumeLabel', 'string', '继续阅读', '继续阅读按钮文案', 'text', { example: true }),
     p('open', 'boolean', undefined, '受控开合（v-model:open）；不传则按悬停 / 聚焦 / 点击切换', 'switch'),
     p('width', 'string', '460px', '卡片宽度，不会超过容器', 'text', { example: true }),
     p('height', 'string', '544px', '卡片高度，必须是确定长度', 'text', { example: true }),

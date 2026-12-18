@@ -13,13 +13,13 @@ const props = computed(() =>
   <div class="rmc-stage">
     <div class="rmc-stage__area">
       <ReadingMorphCard
-        :title="(props.title as string) || 'Cinderwake'"
-        :author="(props.author as string) || 'by Tamsin Ardell'"
+        :title="(props.title as string) || '余烬之岸'"
+        :author="(props.author as string) || '文 / 谭新·阿德尔'"
         :synopsis="(props.synopsis as string) || undefined"
-        :resume-label="(props.resumeLabel as string) || 'Resume Reading'"
+        :resume-label="(props.resumeLabel as string) || '继续阅读'"
         :width="(props.width as string) || '460px'"
         :height="(props.height as string) || '544px'"
-        font-href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&display=swap"
+        :font-href="null"
       />
     </div>
     <p class="stage-status">悬停 / 聚焦 / 点击卡片切换两面；亮面用左右箭头或圆点切换场景</p>
