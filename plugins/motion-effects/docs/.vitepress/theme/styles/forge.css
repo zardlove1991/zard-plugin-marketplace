@@ -1,0 +1,1320 @@
+/* ============================================================
+   Motion Effects · forge
+   配方预览页（/icons/forge）：精密工坊 / 校准台风格。
+   页面结构：Hero → 在线生成工作台 → 示例矩阵 → 5 个配方 → 限制说明。
+   ============================================================ */
+
+.forge {
+  position: relative;
+  isolation: isolate;
+  padding-top: 10px;
+  counter-reset: forge-step;
+}
+
+/* 页头背景：蓝图网格 + 右上角蓝色辉光，往下渐隐 */
+.forge::before {
+  position: absolute;
+  z-index: -1;
+  inset: -28px 0 0;
+  background:
+    radial-gradient(680px 300px at 82% -8%, rgb(var(--me-lime-rgb) / 0.16), transparent 68%),
+    linear-gradient(var(--me-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--me-line) 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, transparent 320px);
+  mask-image: linear-gradient(180deg, #000 0, transparent 320px);
+  content: '';
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.forge > * {
+  animation: forge-rise 0.55s var(--me-ease) both;
+}
+
+.forge > :nth-child(1) { animation-delay: 0.02s; }
+.forge > :nth-child(2) { animation-delay: 0.08s; }
+.forge > :nth-child(3) { animation-delay: 0.14s; }
+.forge > :nth-child(4) { animation-delay: 0.2s; }
+.forge > :nth-child(5) { animation-delay: 0.26s; }
+
+@keyframes forge-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forge > * {
+    animation: none;
+  }
+}
+
+/* ---------- Hero ---------- */
+
+.forge-hero {
+  position: relative;
+  margin-bottom: 40px;
+  padding: 6px 0 24px;
+  border-bottom: 1px solid var(--me-line);
+}
+
+.forge-hero::after {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 132px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--me-lime), var(--me-lime-hi) 60%, transparent);
+  box-shadow: 0 0 18px rgb(var(--me-lime-rgb) / 0.5);
+  content: '';
+}
+
+.forge-hero__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--me-lime-hi);
+  font-family: var(--me-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.forge-hero__kicker::before {
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  content: '';
+}
+
+.forge-hero__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 36px;
+  margin-top: 12px;
+}
+
+.forge-hero__title {
+  margin: 0;
+  color: var(--me-text-1);
+  font-family: var(--me-font-display);
+  font-size: clamp(34px, 4.6vw, 52px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: var(--me-tracking-display);
+}
+
+.forge-hero__desc {
+  max-width: 460px;
+  margin: 0;
+  color: var(--me-text-3);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.forge-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forge-hero__meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-pill);
+  background: rgb(255 255 255 / 0.02);
+  color: var(--me-text-2);
+  font-family: var(--me-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+.forge-hero__meta code {
+  color: var(--me-lime-hi);
+  font-family: inherit;
+}
+
+/* ---------- 分区标题 ---------- */
+
+.forge-section {
+  margin-bottom: 44px;
+  counter-increment: forge-step;
+}
+
+.forge-section__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 12px;
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--me-line);
+  color: var(--me-text-1);
+  font-family: var(--me-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: var(--me-tracking-display);
+}
+
+.forge-section__title::before {
+  color: var(--me-lime-hi);
+  font-family: var(--me-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  content: counter(forge-step, decimal-leading-zero);
+  transform: translateY(-1px);
+}
+
+.forge-section__title::after {
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--me-line), transparent);
+  content: '';
+  transform: translateY(-3px);
+}
+
+.forge-section__title span {
+  color: var(--me-text-3);
+  font-family: var(--me-font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.forge-hint {
+  margin: 0 0 14px;
+  color: var(--me-text-3);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* 图标库页（/icons/）头部的预览入口 */
+.icons__head-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.icons__forge-link {
+  color: var(--me-lime);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.icons__forge-link:hover {
+  color: var(--me-lime-hi);
+  text-decoration: underline;
+}
+
+/* ---------- 在线生成（工作台） ---------- */
+
+.forge-upload__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.forge-upload__input,
+.forge-upload__output {
+  position: relative;
+  padding: 18px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-lg);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 130px),
+    var(--me-panel);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.04),
+    0 18px 44px rgb(0 0 0 / 0.28);
+}
+
+/* 四角取景框标记 */
+.forge-upload__input::before,
+.forge-upload__input::after,
+.forge-upload__output::before,
+.forge-upload__output::after {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--me-lime-line);
+  border-style: solid;
+  content: '';
+  pointer-events: none;
+}
+
+.forge-upload__input::before,
+.forge-upload__output::before {
+  top: -1px;
+  left: -1px;
+  border-width: 1px 0 0 1px;
+  border-top-left-radius: var(--me-r-lg);
+}
+
+.forge-upload__input::after,
+.forge-upload__output::after {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 1px 1px 0;
+  border-bottom-right-radius: var(--me-r-lg);
+}
+
+.forge-upload__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.forge-upload__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--me-text-2);
+  font-family: var(--me-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.forge-upload__label::before {
+  color: var(--me-lime-hi);
+  content: '▸';
+}
+
+.forge-upload__file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.forge-upload__area {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 148px;
+  padding: 12px 14px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-md);
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.24), transparent 36px),
+    var(--me-sunk);
+  color: var(--me-text-1);
+  font-family: var(--me-font-mono);
+  font-size: 11.5px;
+  line-height: 1.7;
+  resize: vertical;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    box-shadow var(--me-dur) var(--me-ease);
+  scrollbar-width: thin;
+  scrollbar-color: var(--me-panel-3) transparent;
+}
+
+.forge-upload__area:focus {
+  border-color: var(--me-lime);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--me-lime-soft);
+}
+
+.forge-upload__area.is-dragging {
+  border-color: var(--me-lime);
+  border-style: dashed;
+  background: var(--me-lime-soft);
+  box-shadow: 0 0 0 3px var(--me-lime-soft);
+}
+
+.forge-upload__file-name {
+  margin: 7px 0 0;
+  color: var(--me-text-3);
+  font-family: var(--me-font-mono);
+  font-size: 10.5px;
+  word-break: break-all;
+}
+
+/* 配方选择：五格模式栏 */
+.forge-upload__recipes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0 12px;
+}
+
+.forge-upload__recipes .me-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 6px 4px;
+  border: 1px solid var(--me-line);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.02);
+  color: var(--me-text-2);
+  font-family: var(--me-font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.forge-upload__recipes .me-chip small {
+  color: var(--me-text-4);
+  font-family: var(--me-font-mono);
+  font-size: 9.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.forge-upload__recipes .me-chip:hover {
+  border-color: var(--me-line-strong);
+  background: var(--me-ghost-hover);
+  color: var(--me-text-1);
+}
+
+.forge-upload__recipes .me-chip[aria-pressed='true'] {
+  border-color: var(--me-lime-line);
+  background: linear-gradient(180deg, rgb(var(--me-lime-rgb) / 0.2), rgb(var(--me-lime-rgb) / 0.06));
+  color: var(--me-text-1);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 0 0 1px rgb(var(--me-lime-rgb) / 0.12);
+}
+
+.forge-upload__recipes .me-chip[aria-pressed='true'] small {
+  color: var(--me-lime-hi);
+}
+
+.forge-upload__recipes .me-chip[aria-pressed='true']::after {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--me-lime);
+  box-shadow: 0 0 8px var(--me-lime);
+  content: '';
+}
+
+.forge-upload__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.forge-upload__fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--me-text-3);
+  font-family: var(--me-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+}
+
+.forge-upload__fields input,
+.forge-upload__fields select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-sm);
+  background: var(--me-sunk);
+  color: var(--me-text-1);
+  font-family: var(--me-font-mono);
+  font-size: 11.5px;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    box-shadow var(--me-dur) var(--me-ease);
+}
+
+.forge-upload__fields input[type='color'] {
+  padding: 2px;
+  cursor: pointer;
+}
+
+.forge-upload__fields input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.forge-upload__fields input:focus,
+.forge-upload__fields select:focus {
+  border-color: var(--me-lime);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--me-lime-soft);
+}
+
+.forge-upload__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--me-text-2);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 自绘开关 */
+.forge-upload__toggle input {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--me-line-strong);
+  border-radius: var(--me-r-pill);
+  background: var(--me-panel-3);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background var(--me-dur) var(--me-ease),
+    border-color var(--me-dur) var(--me-ease);
+}
+
+.forge-upload__toggle input::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--me-text-3);
+  content: '';
+  transition:
+    transform var(--me-dur) var(--me-ease),
+    background var(--me-dur) var(--me-ease);
+}
+
+.forge-upload__toggle input:checked {
+  border-color: var(--me-lime-line);
+  background: var(--me-lime-soft);
+}
+
+.forge-upload__toggle input:checked::after {
+  background: var(--me-lime-hi);
+  transform: translateX(14px);
+}
+
+.forge-upload__toggle input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.forge-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-pill);
+  background: var(--me-ghost);
+  color: var(--me-text-1);
+  font-family: var(--me-font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background var(--me-dur) var(--me-ease),
+    border-color var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.forge-btn:hover {
+  border-color: var(--me-line-strong);
+  background: var(--me-ghost-hover);
+}
+
+.forge-btn--ghost {
+  background: transparent;
+}
+
+/* ---------- 输出预览 ---------- */
+
+.forge-upload__output {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 200px;
+}
+
+.forge-upload__stage {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.forge-upload__viewport {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 150px;
+  height: 150px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-md);
+  background:
+    radial-gradient(circle at 50% 45%, rgb(var(--me-lime-rgb) / 0.18), transparent 62%),
+    linear-gradient(var(--me-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--me-line) 1px, transparent 1px),
+    var(--me-sunk);
+  background-size: auto, 16px 16px, 16px 16px, auto;
+  box-shadow: inset 0 0 32px rgb(0 0 0 / 0.55);
+}
+
+.forge-upload__viewport::before,
+.forge-upload__viewport::after {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--me-lime-line);
+  border-style: solid;
+  content: '';
+  pointer-events: none;
+}
+
+.forge-upload__viewport::before {
+  top: 6px;
+  left: 6px;
+  border-width: 1px 0 0 1px;
+}
+
+.forge-upload__viewport::after {
+  right: 6px;
+  bottom: 6px;
+  border-width: 0 1px 1px 0;
+}
+
+.forge-upload__viewport-tag {
+  position: absolute;
+  top: 9px;
+  left: 12px;
+  color: var(--me-text-4);
+  font-family: var(--me-font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.forge-upload__viewport .forge-player:hover,
+.forge-upload__viewport .forge-player:focus-visible {
+  background: rgb(var(--me-lime-rgb) / 0.1);
+}
+
+.forge-upload__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.forge-upload__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.forge-upload__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--me-text-1);
+  font-family: var(--me-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: var(--me-tracking-display);
+}
+
+.forge-upload__title code {
+  padding: 2px 7px;
+  border-radius: var(--me-r-pill);
+  background: var(--me-lime-soft);
+  color: var(--me-lime-hi);
+  font-family: var(--me-font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+.forge-upload__replay {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.forge-upload__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0;
+}
+
+.forge-upload__stats > div {
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--me-line);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.02);
+}
+
+.forge-upload__stats dt {
+  color: var(--me-text-4);
+  font-family: var(--me-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.forge-upload__stats dd {
+  margin: 3px 0 0;
+  color: var(--me-text-1);
+  font-family: var(--me-font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.forge-upload__stats dd small {
+  display: block;
+  margin-top: 3px;
+  color: var(--me-text-3);
+  font-family: var(--me-font-ui);
+  font-size: 9.5px;
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.forge-upload__stats .is-pass {
+  color: var(--me-lime-hi);
+}
+
+.forge-upload__stats .is-fail {
+  color: var(--me-amber);
+}
+
+.forge-upload__error {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid rgb(255 142 199 / 0.3);
+  border-left: 3px solid var(--me-pink);
+  border-radius: var(--me-r-sm);
+  background: rgb(255 142 199 / 0.07);
+  color: var(--me-pink);
+  font-size: 12.5px;
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.forge-upload__warnings {
+  margin: 0;
+  padding: 9px 13px 9px 28px;
+  border: 1px solid rgb(255 196 107 / 0.26);
+  border-left: 3px solid var(--me-amber);
+  border-radius: var(--me-r-sm);
+  background: rgb(255 196 107 / 0.055);
+  color: var(--me-amber);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.forge-upload__findings {
+  margin: 0;
+  padding: 8px 12px 8px 26px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-sm);
+  background: rgb(255 255 255 / 0.015);
+  color: var(--me-text-2);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.forge-upload__findings code {
+  color: var(--me-amber);
+  font-family: var(--me-font-mono);
+}
+
+.forge-upload__ok {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--me-text-3);
+  font-size: 11.5px;
+}
+
+.forge-upload__ok::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--me-lime);
+  box-shadow: 0 0 10px var(--me-lime);
+  content: '';
+}
+
+.forge-upload__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--me-line);
+}
+
+.forge-upload__format-hint {
+  margin: 0;
+  color: var(--me-text-3);
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+.forge-upload__format-hint strong {
+  color: var(--me-text-2);
+  font-weight: 600;
+}
+
+.forge-upload__format-hint code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--me-ghost);
+  color: var(--me-text-2);
+  font-family: var(--me-font-mono);
+}
+
+.forge-upload__command {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--me-line);
+  border-left: 2px solid var(--me-lime-line);
+  border-radius: var(--me-r-sm);
+  background: var(--me-sunk);
+  color: var(--me-text-2);
+  font-family: var(--me-font-mono);
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.forge-upload__command::before {
+  margin-right: 2px;
+  color: var(--me-lime-hi);
+  content: '$';
+}
+
+.forge-upload__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  margin: 0;
+  padding: 32px 16px;
+  border: 1px dashed var(--me-line);
+  border-radius: var(--me-r-md);
+  color: var(--me-text-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .forge-upload__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .forge-upload__input,
+  .forge-upload__output {
+    padding: 14px;
+  }
+
+  .forge-upload__recipes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .forge-upload__stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .forge-upload__viewport {
+    width: 100%;
+    height: 164px;
+  }
+}
+
+/* ---------- 示例矩阵 ---------- */
+
+.forge-matrix-scroll {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-lg);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 120px),
+    var(--me-panel);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.24);
+}
+
+.forge-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.forge-matrix th,
+.forge-matrix td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--me-line);
+  vertical-align: middle;
+  text-align: center;
+}
+
+.forge-matrix tbody tr:last-child th,
+.forge-matrix tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.forge-matrix thead th {
+  background: var(--me-panel-2);
+  color: var(--me-text-1);
+  font-weight: 600;
+}
+
+.forge-matrix__recipe {
+  display: block;
+  font-family: var(--me-font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: var(--me-tracking-display);
+}
+
+.forge-matrix thead th code {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: var(--me-r-pill);
+  background: var(--me-ghost);
+  color: var(--me-text-3);
+  font-family: var(--me-font-mono);
+  font-size: 9.5px;
+  font-weight: 400;
+}
+
+.forge-matrix__corner {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--me-panel-2) !important;
+  color: var(--me-text-3) !important;
+  font-family: var(--me-font-mono);
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.06em;
+  text-align: left !important;
+  white-space: nowrap;
+}
+
+.forge-matrix__example {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--me-panel);
+  text-align: left !important;
+  white-space: nowrap;
+  transition: background var(--me-dur) var(--me-ease);
+}
+
+.forge-matrix tbody tr:hover .forge-matrix__example {
+  background: var(--me-panel-2);
+}
+
+.forge-matrix__example-text {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-left: 10px;
+  vertical-align: middle;
+  text-align: left;
+}
+
+.forge-matrix__example-text strong {
+  color: var(--me-text-1);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.forge-matrix__example-text small {
+  color: var(--me-text-3);
+  font-size: 10.5px;
+}
+
+.forge-matrix__thumb {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border: 1px solid var(--me-line);
+  border-radius: 8px;
+  background: var(--me-sunk);
+  color: var(--me-text-2);
+  vertical-align: middle;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.forge-matrix tbody tr:hover .forge-matrix__thumb {
+  border-color: var(--me-lime-line);
+  color: var(--me-lime-hi);
+}
+
+.forge-matrix__thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.forge-matrix__cell {
+  position: relative;
+  min-width: 104px;
+  transition: background var(--me-dur) var(--me-ease);
+}
+
+.forge-matrix__cell:hover {
+  background: rgb(var(--me-lime-rgb) / 0.055);
+}
+
+.forge-matrix__na {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px dashed var(--me-line);
+  border-radius: 6px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.05) 0 1px,
+    transparent 1px 6px
+  );
+  color: var(--me-text-4);
+  font-family: var(--me-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.forge-matrix__cell small {
+  display: block;
+  margin-top: 3px;
+  color: var(--me-text-3);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+/* ---------- 播放器 ---------- */
+
+.forge-player {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--me-r-sm);
+  background: transparent;
+  color: var(--me-text-1);
+  cursor: pointer;
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    background var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.forge-player:hover,
+.forge-player:focus-visible {
+  border-color: var(--me-lime-line);
+  background: var(--me-lime-soft);
+  color: var(--me-lime-hi);
+}
+
+.forge-player:focus-visible {
+  outline: 2px solid var(--me-lime);
+  outline-offset: 2px;
+}
+
+.forge-player__stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.forge-player__stage svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 深色主题下默认的黑色描边/填充跟随 currentColor（由 :where([data-motion-icon] path…) 生效） */
+.forge-player__stage[data-motion-icon] path {
+  transition:
+    stroke var(--me-dur) var(--me-ease),
+    fill var(--me-dur) var(--me-ease);
+}
+
+/* ---------- 配方说明 ---------- */
+
+.forge-recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(196px, 1fr));
+  gap: 12px;
+}
+
+.forge-recipe {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-md);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 92px),
+    var(--me-panel);
+  transition:
+    border-color var(--me-dur) var(--me-ease),
+    box-shadow var(--me-dur) var(--me-ease),
+    transform var(--me-dur) var(--me-ease);
+}
+
+.forge-recipe::before {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--me-lime-line), transparent);
+  content: '';
+  opacity: 0.7;
+}
+
+.forge-recipe:hover {
+  border-color: var(--me-line-strong);
+  box-shadow: 0 16px 34px rgb(0 0 0 / 0.32);
+  transform: translateY(-2px);
+}
+
+.forge-recipe__index {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: rgb(255 255 255 / 0.07);
+  font-family: var(--me-font-mono);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  pointer-events: none;
+}
+
+.forge-recipe__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-right: 26px;
+}
+
+.forge-recipe__head h3 {
+  margin: 0;
+  color: var(--me-text-1);
+  font-family: var(--me-font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: var(--me-tracking-display);
+}
+
+.forge-recipe__head code {
+  padding: 2px 7px;
+  border-radius: var(--me-r-pill);
+  background: var(--me-ghost);
+  color: var(--me-text-3);
+  font-family: var(--me-font-mono);
+  font-size: 9.5px;
+}
+
+.forge-recipe__summary {
+  margin: 0 0 12px;
+  color: var(--me-text-2);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.forge-recipe__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin: 0 0 12px;
+  padding: 11px 0;
+  border-top: 1px dashed var(--me-line);
+  border-bottom: 1px dashed var(--me-line);
+}
+
+.forge-recipe__facts dt {
+  color: var(--me-text-4);
+  font-family: var(--me-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+}
+
+.forge-recipe__facts dd {
+  margin: 3px 0 0;
+  color: var(--me-text-1);
+  font-family: var(--me-font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.forge-recipe__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  color: var(--me-text-3);
+  font-size: 11.5px;
+  line-height: 1.6;
+  list-style: none;
+}
+
+.forge-recipe__notes li {
+  position: relative;
+  padding-left: 12px;
+}
+
+.forge-recipe__notes li::before {
+  position: absolute;
+  top: 0.68em;
+  left: 0;
+  width: 5px;
+  height: 1px;
+  background: var(--me-lime);
+  content: '';
+}
+
+/* ---------- 限制说明 ---------- */
+
+.forge-limits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  counter-reset: forge-limit;
+  list-style: none;
+}
+
+.forge-limits li {
+  position: relative;
+  padding: 10px 13px 10px 40px;
+  border: 1px solid var(--me-line);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.018);
+  color: var(--me-text-2);
+  font-size: 12px;
+  line-height: 1.65;
+  counter-increment: forge-limit;
+}
+
+.forge-limits li::before {
+  position: absolute;
+  top: 11px;
+  left: 13px;
+  color: var(--me-lime-hi);
+  font-family: var(--me-font-mono);
+  font-size: 10px;
+  content: counter(forge-limit, decimal-leading-zero);
+}
+
+.forge-back {
+  margin: 0;
+}
+
+.forge-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid var(--me-line);
+  border-radius: var(--me-r-pill);
+  color: var(--me-text-2);
+  font-size: 12px;
+  text-decoration: none;
+  transition:
+    background var(--me-dur) var(--me-ease),
+    border-color var(--me-dur) var(--me-ease),
+    color var(--me-dur) var(--me-ease);
+}
+
+.forge-back a:hover {
+  border-color: var(--me-lime-line);
+  background: var(--me-lime-soft);
+  color: var(--me-lime-hi);
+}
+
+/* ---------- 响应式 ---------- */
+
+@media (max-width: 760px) {
+  .forge-limits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .forge-hero__desc {
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .icons__head-side {
+    align-items: flex-start;
+  }
+
+  .forge-matrix th,
+  .forge-matrix td {
+    padding: 8px;
+  }
+
+  .forge-matrix__cell {
+    min-width: 84px;
+  }
+
+  .forge-matrix__thumb {
+    width: 30px;
+    height: 30px;
+  }
+}

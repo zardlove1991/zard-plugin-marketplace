@@ -11,10 +11,11 @@
     "sync": "node scripts/sync-assets.mjs",
     "previews": "node scripts/record-previews.mjs",
     "icons:index": "node scripts/build-sketch-index.mjs",
-    "dev": "node scripts/sync-assets.mjs && node scripts/build-sketch-index.mjs && vitepress dev --port 37717",
-    "build": "node scripts/sync-assets.mjs && node scripts/build-sketch-index.mjs && vitepress build",
+    "dev": "node scripts/sync-assets.mjs && node scripts/build-sketch-index.mjs && node scripts/build-forge-preview.mjs && vitepress dev --port 37717",
+    "build": "node scripts/sync-assets.mjs && node scripts/build-sketch-index.mjs && node scripts/build-forge-preview.mjs && vitepress build",
     "preview": "vitepress preview",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "forge:preview": "node scripts/build-forge-preview.mjs"
   },
   "dependencies": {
     "@motion-effects/icons": "workspace:*",
