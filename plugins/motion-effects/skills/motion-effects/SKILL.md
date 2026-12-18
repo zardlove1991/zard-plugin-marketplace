@@ -1,6 +1,6 @@
 ---
 name: motion-effects
-description: Use when 在 Vue 3（或 React）项目中需要接入高级交互动效/视觉组件——玻璃拟态、3D 卡片、滑动操作、滚动视频、WebGL 光标、胶囊导航、分步引导、终端回放、手写签名、辉光数据卡片等——包括直接安装已发布的 `@motion-effects/vue` npm 包，或从内置 36 个特效中选型、移植、降级、验收时
+description: Use when 在 Vue 3（或 React）项目中需要接入高级交互动效/视觉组件——玻璃拟态、3D 卡片、滑动操作、滚动视频、WebGL 光标、胶囊导航、分步引导、终端回放、手写签名、辉光数据卡片等——包括直接安装已发布的 `@motion-effects/vue` npm 包，或从内置 36 个特效中选型、移植、降级、验收时；也覆盖 `@motion-effects/icons` 微动画图标库的接入、换色，以及用 SVG 配方生成/审计/安装新图标（`icons:forge`、`/icons/forge`）
 ---
 
 # Motion Effects · 特效接入
@@ -22,11 +22,12 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 | 路径 | 内容 |
 |---|---|
 | `references/catalog.md` | 36 个特效的适用场景、依赖、Vue 难度、关键 API、移植要点 |
+| `references/icons.md` | `@motion-effects/icons` 图标库：`AnimatedIcon` 接入与主题色规则、301 个图标与数据真源、5 个动效配方用 SVG 生成/审计/安装新图标（`icons:forge` / `icons:audit`）、文档站 `/icons/forge` 预览与在线生成 |
 | `references/vue-porting.md` | React → Vue 3 完整映射、SFC 骨架、WebGL/three 生命周期、常见坑 |
 | `references/production-checklist.md` | 性能、无障碍、SSR、降级、隐私、交付验收清单 |
 | `assets/react/components/ui/` | React 源码（JSX/TSX；部分带同名 CSS，少数用 Tailwind/内联样式）——移植的**唯一真源** |
 | npm 包 `@motion-effects/vue` | **Vue 3 默认接入方式**：36 个已移植组件（含 Vitest）、`/icons`、`/lottie`、`/components/*` 子路径与 `style.css`；安装、可选 peer、子路径用法见 `../../packages/vue/README.md` |
-| npm 包 `@motion-effects/icons` | **图标独立包**：300 个 Lottie 微动画图标 + `AnimatedIcon` + Lottie 播放器，仅依赖 Vue、按需加载，可单独安装；见 `../../packages/icons/README.md` |
+| npm 包 `@motion-effects/icons` | **图标独立包**：301 个 Lottie 微动画图标 + `AnimatedIcon` + Lottie 播放器，仅依赖 Vue、按需加载，可单独安装；接入与生成见 `references/icons.md`，参数细节见 `../../packages/icons/README.md` |
 | `../../packages/vue/src/` | 同一批组件的源码（`src/components/*.vue` + `composables/` + 同名 `.css`）：**仅在复制/改造时**读它 |
 | `assets/react/lib/utils.ts` | `cn()` 工具（仅 logo reveal 需要） |
 | `assets/demos/*.html` | 36 个独立演示（vanilla），用于对照与原型 |
@@ -45,6 +46,14 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 4. **依赖来源**：优先从 npm 包 `import`；走复制路径时才把源码放进目标项目的 `components/ui/` 或约定目录再改造。任何情况下都不要用相对路径从本 skill 目录 `import`。
 5. **移植/改造**：保留 CSS 与动画常量；Vue 里 CSS 用**全局引入**（见 vue-porting §7），逐帧状态不要走响应式；props/事件/插槽按 §2–§6 映射。
 6. **验收**：按 `references/production-checklist.md` 逐项过，并在浏览器实测；未执行的项必须在交付说明里标注。
+
+### 图标相关任务
+
+处理 `@motion-effects/icons` 时先读 `references/icons.md`：
+
+- 接入 `AnimatedIcon`、主题色（`strokeColor` / `fillColor` / CSS `color`）、交互方式、按需加载；
+- 用 SVG 配方生成 / 审计 / 安装新图标：`icons:forge` / `icons:audit`，或文档站 `/icons/forge` 的「在线生成」（导出动画 SVG / Lottie JSON / 图标 JSON / CLI 命令）；
+- 现有图标 301 个（300 个 useAnimations + `logo`），数据真源在 `../../packages/icons-data/`（构建期数据源，不是运行时依赖）；不要手改 `../../packages/icons/src/loaders.ts`，用 `icons:gen` 生成。
 
 ## 快速选型
 
@@ -66,7 +75,7 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 | 内容演示 | `terminal-replay`、`signature` |
 | 分步引导 / 引导流程 | `Stepper` | — |
 | 点击反馈 / 火花 | `ClickSpark` | — |
-| 微交互动效图标 | `AnimatedIcon` | — |
+| 微交互动效图标 | `AnimatedIcon`（详见 `references/icons.md`） | — |
 
 ## 硬规则
 
@@ -79,6 +88,7 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 - **降级**：WebGL2 不可用、`prefers-reduced-motion`、触屏、低端机都要有明确行为，不能白屏或卡死。
 - **性能预算**：同屏 GPU 重特效 ≤ 2；`three` 与 WebGL 大组件按需加载；移动端降 DPR/粒子/几何细分。
 - **如实汇报**：没测 Safari、没测无 WebGL 就写明，不得声称"已验证"。
+- **图标不手改数据**：新增/修改图标走 `icons:forge`（或 `/icons/forge` 在线生成）并过审计；`icons-data` 保持单行 JSON，`src/loaders.ts` 由 `icons:gen` 生成；不要改 vendored 播放器 `packages/icons/src/lottie/player.js`。
 - **劫持全局输入的特效**（锁定 `body` 滚动、在 `window` 上拦截滚轮 / 触摸，如 `ScrollLockedVideoHero`）只能放在独占的文档里：独立页面，或用 iframe 加载。不要内嵌进还有其它内容的页面。
 
 ## 常见失败模式

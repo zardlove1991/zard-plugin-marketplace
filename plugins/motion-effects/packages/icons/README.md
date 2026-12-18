@@ -1,6 +1,6 @@
 # @motion-effects/icons
 
-300 个 Lottie 微动画图标与 `AnimatedIcon` 组件，**只依赖 Vue**，图标按需加载（一个图标一个 chunk），不需要安装特效库或任何动画运行时。
+301 个 Lottie 微动画图标与 `AnimatedIcon` 组件，**只依赖 Vue**，图标按需加载（一个图标一个 chunk），不需要安装特效库或任何动画运行时。
 
 - 图标数据来自 useAnimations（MIT），播放器内核已 vendored 在包内。
 - 数据在本包构建期由 `@motion-effects/icons-data` 打进产物；运行时不安装数据包。
@@ -82,7 +82,7 @@ import '@motion-effects/icons/components/AnimatedIcon.css'
 ```ts
 import { loadAnimatedIconCatalog, loadAnimatedIcon } from '@motion-effects/icons'
 
-const catalog = await loadAnimatedIconCatalog() // 分类 + 300 个图标元信息
+const catalog = await loadAnimatedIconCatalog() // 分类 + 301 个图标元信息
 const icon = await loadAnimatedIcon('heart')     // 元信息 + Lottie 动画数据
 ```
 
@@ -114,6 +114,8 @@ pnpm --filter motion-effects-docs icons:index
 也可以使用包脚本：`pnpm --filter @motion-effects/icons icons:forge -- <参数>` 与 `pnpm --filter @motion-effects/icons icons:audit -- <参数>`（仍从 `plugins/motion-effects` 执行，但脚本工作目录是 `packages/icons`，相对路径请按该目录书写，例如输入 SVG 写 `tests/fixtures/forge/line-check.svg`）。
 
 不带 `--out` / `--install` 时，图标 JSON 写到 stdout，进度与提示走 stderr，可以直接重定向或管道。默认报告目录 `check-out/` 已加进 `.gitignore`。
+
+也可以不动本地环境，在文档站 `/icons/forge` 的「在线生成」里直接粘贴或上传 SVG：浏览器本地完成解析、生成、审计与播放，可下载**动画 SVG**（独立 SMIL 动画）、**Lottie JSON**（纯 `animation`，给 lottie-web 等标准播放器）、**图标 JSON**（图标库格式），或复制带参数的 CLI 命令。示例矩阵与默认图标（`logo`）由 `docs/scripts/build-forge-preview.mjs` 在构建前生成，不写入 `icons-data`。
 
 ### 配方
 
@@ -148,7 +150,7 @@ pnpm --filter motion-effects-docs icons:index
 - 审计知道图标怎么用（`interaction`）：`loop` 图标自动播放，首末帧允许是空的循环接缝，也不检查静止姿态；其它交互下图标停在第 0 帧等触发，首帧为空等于图标不显示，直接判 `error.blankStart`。`icons:audit` 默认读图标自带的交互方式，可用 `--interaction` 覆盖。
 - 出界等于被播放器裁掉，是看得见的缺陷：带配方审计（forge 产物）时单条就不过线；收敛后连 0.3 个单位的溢出也会报。
 - 默认 `min-score` 为 80；存在 `error.*` 或得分低于门槛即不通过，`forge` 不会写出或安装图标。
-- `--install` 会拒绝已存在的图标名，确需覆盖时加 `--force`（原地更新 data 与 catalog 对应条目）。装进新图标后记得跑一遍包测试，并把各处写着的「300 个图标」更新成实际数量。
+- `--install` 会拒绝已存在的图标名，确需覆盖时加 `--force`（原地更新 data 与 catalog 对应条目）。装进新图标后记得跑一遍包测试，并把各处写着的图标数量（当前 301 个）更新成实际数量。
 - 审计只检查结构与运动质量，不判断审美。首帧保持、整体锚点、幅度收敛这几项改动由测试覆盖，但还没有在真实浏览器里重新做过观感验收；正式用之前请按设计稿 §9.7 用接触表过一遍。
 
 ## 归属与许可
