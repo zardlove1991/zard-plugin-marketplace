@@ -162,6 +162,7 @@ const ICON_LOADERS: Record<string, () => Promise<unknown>> = {
   'lock': () => import('@motion-effects/icons-data/data/lock.json'),
   'log-in': () => import('@motion-effects/icons-data/data/log-in.json'),
   'log-out': () => import('@motion-effects/icons-data/data/log-out.json'),
+  'logo': () => import('@motion-effects/icons-data/data/logo.json'),
   'mail': () => import('@motion-effects/icons-data/data/mail.json'),
   'map': () => import('@motion-effects/icons-data/data/map.json'),
   'map-pin': () => import('@motion-effects/icons-data/data/map-pin.json'),
