@@ -42,6 +42,7 @@ export const MOTION_EFFECTS_COMPONENTS: ReadonlySet<string> = new Set([
   'PaperCrumple',
   'PeakChart',
   'PillNav',
+  'ReadingMorphCard',
   'ReflectiveCard',
   'RubberSegment',
   'ScrollLockedVideoHero',

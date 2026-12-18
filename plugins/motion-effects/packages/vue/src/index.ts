@@ -36,6 +36,7 @@ import Lanyard from './components/Lanyard.vue'
 import CircularGallery from './components/CircularGallery.vue'
 import Stack from './components/Stack.vue'
 import GhostFibers from './components/GhostFibers.vue'
+import ReadingMorphCard from './components/ReadingMorphCard.vue'
 import { AnimatedIcon } from '@motion-effects/icons'
 
 export {
@@ -76,6 +77,7 @@ export {
   CircularGallery,
   Stack,
   GhostFibers,
+  ReadingMorphCard,
   AnimatedIcon
 }
 
@@ -122,6 +124,7 @@ const ALL_COMPONENTS: Record<string, Component> = {
   CircularGallery,
   Stack,
   GhostFibers,
+  ReadingMorphCard,
   AnimatedIcon
 }
 
@@ -154,6 +157,12 @@ export type {
   GhostFibersSettings,
   UseGhostFibersOptions
 } from './composables/useGhostFibers'
+export type {
+  ReadingStat,
+  ReadingScene,
+  ReadingMorphState,
+  UseReadingMorphCardOptions
+} from './composables/useReadingMorphCard'
 export type {
   LanyardAnchor,
   LanyardFinish,
