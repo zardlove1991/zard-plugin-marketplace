@@ -14,6 +14,7 @@ const PRESENTATION_ATTRS = [
   'fill-opacity',
   'stroke-opacity',
   'opacity',
+  'color',
   'display',
   'visibility',
   'stroke-dasharray',
@@ -22,6 +23,8 @@ const PRESENTATION_ATTRS = [
 const STYLE_PROPS = new Set([
   ...PRESENTATION_ATTRS,
   'color',
+  'stroke-miterlimit',
+  'paint-order',
 ])
 const LINE_CAPS = new Set(['butt', 'round', 'square'])
 const LINE_JOINS = new Set(['miter', 'round', 'bevel'])
@@ -83,6 +86,30 @@ function parseNumberList(text, label) {
 
 function translateMatrix(tx, ty = 0) {
   return [1, 0, 0, 1, tx, ty]
+}
+
+/**
+ * transform-origin 只接受用户单位（可带 px）。
+ * 关键字（center）和百分比依赖参考盒，各浏览器对 SVG 元素的默认值不一致，直接报错。
+ */
+function parseTransformOrigin(value) {
+  if (value === null || String(value).trim() === '')
+    return null
+  const parts = String(value).trim().split(/[\s,]+/)
+  const origin = parts.map(part => parseUnitNumber(part, 'transform-origin'))
+  if (origin.length > 2 || origin.includes(undefined))
+    throw new Error(`不支持 transform-origin "${value}"：请写成用户单位（如 "5 5"），不要用关键字或百分比`)
+  return [origin[0], origin[1] ?? 0]
+}
+
+/** 把变换改成绕 origin 进行：T(origin) · M · T(-origin) */
+function applyTransformOrigin(matrix, origin) {
+  if (!origin)
+    return matrix
+  return multiply(
+    multiply(translateMatrix(origin[0], origin[1]), matrix),
+    translateMatrix(-origin[0], -origin[1]),
+  )
 }
 
 function scaleMatrix(sx, sy = sx) {
@@ -171,6 +198,9 @@ function parseStyleAttribute(value) {
     const raw = trimmed.slice(colon + 1).trim()
     if (UNSUPPORTED_STYLE_PROPS.has(property))
       throw new Error(`不支持内联样式 ${property}，请先把遮罩/裁剪/滤镜效果应用到路径`)
+    // CSS transform 的写法带单位，和 transform 属性不是一套语法；静默忽略会让图形错位
+    if (property === 'transform' || property.startsWith('transform-'))
+      throw new Error('不支持内联 style 里的 transform / transform-origin，请改用 transform 属性')
     if (!STYLE_PROPS.has(property))
       continue
     declarations[property] = raw
@@ -260,14 +290,17 @@ function parseColor(value) {
   throw new Error(`Unsupported SVG color "${text}"`)
 }
 
-function resolvePaint(value) {
+function resolvePaint(value, currentColor) {
   if (value === null || value === undefined)
     return null
   const text = String(value).trim()
-  if (text === '' || text.toLowerCase() === 'none' || text.toLowerCase() === 'transparent')
+  const lower = text.toLowerCase()
+  if (text === '' || lower === 'none' || lower === 'transparent')
     return null
-  if (text.toLowerCase() === 'inherit')
+  if (lower === 'inherit')
     return null
+  if (lower === 'currentcolor')
+    return [...currentColor]
   return parseColor(text)
 }
 
@@ -297,6 +330,9 @@ function defaultStyle(parent) {
     opacity: 1,
     display: 'inline',
     visibility: 'visible',
+    color: [0, 0, 0, 1],
+    miterLimit: 4,
+    paintOrder: 'fill-first',
   }
 }
 
@@ -308,10 +344,13 @@ function readNodeStyle(element, parentStyle) {
     if (element.hasAttribute(attr))
       own[attr] = element.getAttribute(attr)
   }
+  // 只作用于自身、不继承的两个属性
+  for (const attr of ['stroke-miterlimit', 'paint-order']) {
+    if (element.hasAttribute(attr))
+      own[attr] = element.getAttribute(attr)
+  }
   const inline = parseStyleAttribute(element.getAttribute('style'))
   for (const [property, value] of Object.entries(inline)) {
-    if (property === 'color')
-      continue
     if (property === 'stroke-dasharray' || property === 'stroke-dashoffset') {
       if (value.toLowerCase() !== 'none' && value.trim() !== '0')
         throw new Error('不支持虚线描边（stroke-dasharray/stroke-dashoffset）')
@@ -370,6 +409,17 @@ function readNodeStyle(element, parentStyle) {
   style.display = display === 'none' ? 'none' : 'inline'
   const visibility = get('visibility', style.visibility).toLowerCase()
   style.visibility = visibility === 'hidden' || visibility === 'collapse' ? 'hidden' : 'visible'
+  // currentColor 取这里的 color（继承属性）
+  if (own.color !== undefined && own.color.trim().toLowerCase() !== 'inherit')
+    style.color = parseColor(own.color)
+  if (own['stroke-miterlimit'] !== undefined && own['stroke-miterlimit'].trim().toLowerCase() !== 'inherit') {
+    const limit = parseUnitNumber(own['stroke-miterlimit'], 'stroke-miterlimit')
+    if (limit === undefined || limit < 1)
+      throw new Error(`Invalid stroke-miterlimit "${own['stroke-miterlimit']}"`)
+    style.miterLimit = limit
+  }
+  if (own['paint-order'] !== undefined && own['paint-order'].trim().toLowerCase() !== 'inherit')
+    style.paintOrder = /^stroke(?:\s|$)/.test(own['paint-order'].trim()) ? 'stroke-first' : 'fill-first'
   return style
 }
 
@@ -442,19 +492,33 @@ function parseViewBox(root) {
   return [0, 0, 24, 24]
 }
 
-function fitMatrix(viewBox, size) {
+function fitMatrix(viewBox, size, inset, preserveAspectRatio) {
   const [vx, vy, vw, vh] = viewBox
-  const scale = Math.min(size / vw, size / vh)
-  const offsetX = (size - vw * scale) / 2 - vx * scale
-  const offsetY = (size - vh * scale) / 2 - vy * scale
+  // preserveAspectRatio：对齐方式 xMin/xMid/xMax + yMin/yMid/yMax，meet 留边 / slice 铺满
+  const tokens = String(preserveAspectRatio ?? '').trim().split(/\s+/).filter(Boolean)
+  const align = tokens[0] || 'xMidYMid'
+  if (align === 'none')
+    throw new Error('不支持 preserveAspectRatio="none"（会把图形拉变形），请先把图形变换成方形 viewBox')
+  const match = align.match(/^(x)(Min|Mid|Max)(y)(Min|Mid|Max)$/i)
+  if (!match)
+    throw new Error(`Invalid preserveAspectRatio "${preserveAspectRatio}"`)
+  const fit = Math.min(size / vw, size / vh)
+  const stretch = tokens.includes('slice') ? Math.max(size / vw, size / vh) : fit
+  // inset：四周预留的安全区（占画布的百分比），给运动留出空间
+  const scale = stretch * (1 - inset / 100)
+  const alignAxis = (part, box) => (part === 'Min' ? 0 : part === 'Max' ? size - box : (size - box) / 2)
+  const offsetX = alignAxis(match[2], vw * scale) - vx * scale
+  const offsetY = alignAxis(match[4], vh * scale) - vy * scale
   return { matrix: [scale, 0, 0, scale, offsetX, offsetY], scale }
 }
 
-export function parseSvg(svgText, { size = 32 } = {}) {
+export function parseSvg(svgText, { size = 32, inset = 0 } = {}) {
   if (typeof svgText !== 'string' || svgText.trim() === '')
     throw new Error('SVG 输入为空')
   if (!Number.isFinite(size) || size <= 0)
     throw new Error(`Invalid target size "${size}"`)
+  if (!Number.isFinite(inset) || inset < 0 || inset >= 40)
+    throw new Error(`inset 必须在 [0, 40) 之间（百分比），收到 ${inset}`)
   let dom
   try {
     dom = new JSDOM(svgText, { contentType: 'image/svg+xml' })
@@ -472,10 +536,13 @@ export function parseSvg(svgText, { size = 32 } = {}) {
     throw new Error('不支持 class 样式（<svg>），请先把 CSS 内联到 style 或呈现属性')
   assertNoUnsupportedPaintEffects(root)
   const rootStyle = readNodeStyle(root, null)
-  const rootTransform = parseTransform(root.getAttribute('transform'))
+  const rootTransform = applyTransformOrigin(
+    parseTransform(root.getAttribute('transform')),
+    parseTransformOrigin(root.getAttribute('transform-origin')),
+  )
 
   const viewBox = parseViewBox(root)
-  const fit = fitMatrix(viewBox, size)
+  const fit = fitMatrix(viewBox, size, inset, root.getAttribute('preserveAspectRatio'))
   const rootMatrix = multiply(fit.matrix, rootTransform)
   const paths = []
 
@@ -496,7 +563,10 @@ export function parseSvg(svgText, { size = 32 } = {}) {
     const style = readNodeStyle(element, parentStyle)
     if (style.display === 'none')
       return
-    const localTransform = parseTransform(element.getAttribute('transform'))
+    const localTransform = applyTransformOrigin(
+      parseTransform(element.getAttribute('transform')),
+      parseTransformOrigin(element.getAttribute('transform-origin')),
+    )
     const matrix = multiply(parentMatrix, localTransform)
 
     if (CONTAINERS.has(tag)) {
@@ -514,8 +584,8 @@ export function parseSvg(svgText, { size = 32 } = {}) {
     if (subpaths.length === 0)
       return
 
-    const fillColor = resolvePaint(style.fill)
-    const strokeColor = resolvePaint(style.stroke)
+    const fillColor = resolvePaint(style.fill, style.color)
+    const strokeColor = resolvePaint(style.stroke, style.color)
     const fillAlpha = fillColor ? fillColor[3] * style.fillOpacity * style.opacity : 0
     const strokeAlpha = strokeColor ? strokeColor[3] * style.strokeOpacity * style.opacity : 0
     const strokeWidth = style.strokeWidth * matrixScale(matrix)
@@ -525,6 +595,9 @@ export function parseSvg(svgText, { size = 32 } = {}) {
     const stroke = strokeColor && strokeAlpha > 0 && strokeWidth > 0
       ? [strokeColor[0], strokeColor[1], strokeColor[2], Math.min(1, strokeAlpha)]
       : null
+    // <line> 没有内部区域，填充不画任何东西：没有描边就不可见，不该生成一个看不见的图层
+    if (tag === 'line' && !stroke)
+      return
     if (!fill && !stroke)
       return
 
@@ -539,6 +612,8 @@ export function parseSvg(svgText, { size = 32 } = {}) {
         strokeWidth,
         lineCap: style.lineCap,
         lineJoin: style.lineJoin,
+        miterLimit: style.miterLimit,
+        paintOrder: style.paintOrder,
         fillRule: style.fillRule,
         opacity: 1,
       },

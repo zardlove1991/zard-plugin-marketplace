@@ -6,6 +6,9 @@ export default {
   title: '脉动',
   defaultDuration: 0.67,
   defaultAmplitude: 8,
+  // 刚性运动：所有图层共用整个图标的锚点，默认不交错
+  rigid: true,
+  defaultStagger: 0,
   restFrame: 'last',
   restAtEnd: true,
   startsAtRest: true,

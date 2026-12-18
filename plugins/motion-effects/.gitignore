@@ -15,3 +15,6 @@ docs/public/gallery.html
 packages/vue/dist/
 packages/icons/dist/
 .pack-check/
+
+# icons:forge / icons:audit 的默认报告目录
+check-out/

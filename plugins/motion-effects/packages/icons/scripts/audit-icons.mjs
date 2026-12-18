@@ -18,6 +18,7 @@ function usage() {
 选项:
   --out <目录>        报告目录，默认 check-out/<name>
   --recipe <配方>     显式指定配方以启用配方相关规则
+  --interaction <交互> 覆盖图标自带的交互方式（loop 图标首末帧允许为空）
   --samples <帧数>    默认 24
   --min-score <分数>  默认 80
   --keep-frames       额外输出每帧 SVG
@@ -27,6 +28,7 @@ function usage() {
 async function main() {
   const { options } = parseArgs(process.argv.slice(2), {
     booleans: new Set(['keep-frames', 'help']),
+    known: new Set(['file', 'name', 'out', 'recipe', 'interaction', 'samples', 'min-score', 'keep-frames', 'help']),
   })
   if (options.help) {
     console.log(usage())
@@ -40,16 +42,19 @@ async function main() {
   let data
   let name
   let animation
+  let iconInteraction = null
   if (options.name) {
     const dataPath = resolve(ICONS_DATA_ROOT, 'data', `${options.name}.json`)
     data = JSON.parse(readFileSync(dataPath, 'utf8'))
     name = data.name ?? options.name
     animation = data.animation
+    iconInteraction = data.interaction ?? null
   }
   else {
     data = JSON.parse(readFileSync(resolve(options.file), 'utf8'))
     name = data.name ?? basename(options.file, '.json')
     animation = data.animation ?? data
+    iconInteraction = data.interaction ?? null
   }
   if (!animation)
     throw new Error('文件中没有 animation 数据')
@@ -61,7 +66,8 @@ async function main() {
   const recipe = options.recipe ?? null
   if (recipe)
     getRecipe(recipe)
-  const result = auditIcon(animation, { name, recipe, samples, minScore })
+  const interaction = options.interaction ?? iconInteraction
+  const result = auditIcon(animation, { name, recipe, interaction, samples, minScore })
   const reportDir = options.out ? resolve(options.out) : resolve('check-out', name)
   writeReport(result, reportDir, { keepFrames: Boolean(options['keep-frames']) })
   console.log(`[audit] ${name}: score ${result.score}/100, ${result.passed ? 'passed' : 'failed'}; report: ${reportDir}`)

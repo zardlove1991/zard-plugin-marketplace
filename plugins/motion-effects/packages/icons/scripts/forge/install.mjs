@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { validateAnimation } from './audit/audit.mjs'
 
 const DEFAULT_ICONS_DATA = resolve(dirname(fileURLToPath(import.meta.url)), '../../../icons-data')
-const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const INTERACTIONS = new Set(['hover', 'hover-loop', 'hover-replay', 'click-toggle', 'click-replay', 'loop'])
+export const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const INTERACTIONS = new Set(['hover', 'hover-loop', 'hover-replay', 'click-toggle', 'click-replay', 'loop'])
 
 function validateMeta(data, catalog) {
   if (!data || typeof data !== 'object')

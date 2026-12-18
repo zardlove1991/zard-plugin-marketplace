@@ -6,12 +6,16 @@ export const FINDINGS = {
   'error.schema': { severity: 'error', weight: 40 },
   'error.render': { severity: 'error', weight: 40 },
   'error.empty': { severity: 'error', weight: 40 },
-  'warn.outOfBounds': { severity: 'warn', weight: 10 },
+  'error.blankStart': { severity: 'error', weight: 40 },
+  // 出界 = 被播放器的画布裁掉，是肉眼可见的缺陷：单条就不过默认门槛
+  'warn.outOfBounds': { severity: 'warn', weight: 25 },
+  'warn.heavy': { severity: 'warn', weight: 25 },
   'warn.offCenter': { severity: 'warn', weight: 8 },
   'warn.small': { severity: 'warn', weight: 12 },
   'warn.large': { severity: 'warn', weight: 10 },
   'warn.strokeWidth': { severity: 'warn', weight: 5 },
   'warn.palette': { severity: 'warn', weight: 4 },
+  'warn.theme': { severity: 'warn', weight: 4 },
   'warn.still': { severity: 'warn', weight: 25 },
   'warn.jump': { severity: 'warn', weight: 15 },
   'warn.abruptEnd': { severity: 'warn', weight: 8 },
@@ -174,21 +178,32 @@ function resolveRecipe(recipe) {
   return null
 }
 
+/** 每个采样点到另一组采样点的最近距离，取最大值 */
+function nearestDistance(from, to) {
+  let worst = 0
+  for (const [x, y] of from) {
+    let nearest = Number.POSITIVE_INFINITY
+    for (const [otherX, otherY] of to)
+      nearest = Math.min(nearest, Math.hypot(x - otherX, y - otherY))
+    worst = Math.max(worst, nearest)
+  }
+  return worst
+}
+
+/**
+ * 两帧之间的运动量：同一路径的采样点双向取最近距离。
+ * 不依赖点的先后顺序——描边窗口沿路径滑动时采样点会整体错位，按序号比会把错位算成位移。
+ */
 function maxPathDelta(previous, current) {
   if (!previous || !current)
     return 0
   const setsA = previous.pathSamples ?? []
   const setsB = current.pathSamples ?? []
-  if (setsA.length === 0 || setsB.length === 0)
-    return 0
   let max = 0
-  const pairs = Math.min(setsA.length, setsB.length)
-  for (let p = 0; p < pairs; p += 1) {
-    const a = setsA[p]
-    const b = setsB[p]
-    const count = Math.min(a.length, b.length)
-    for (let i = 0; i < count; i += 1)
-      max = Math.max(max, Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]))
+  for (let p = 0; p < Math.min(setsA.length, setsB.length); p += 1) {
+    if (setsA[p].length === 0 || setsB[p].length === 0)
+      continue
+    max = Math.max(max, nearestDistance(setsA[p], setsB[p]), nearestDistance(setsB[p], setsA[p]))
   }
   return max
 }
@@ -206,7 +221,7 @@ function distinctWithinTolerance(values, tolerance = 0.1) {
   return count
 }
 
-function buildResult({ name, recipeInfo, findings, frames, minScore }) {
+function buildResult({ name, recipeInfo, interaction, findings, frames, minScore }) {
   const unique = []
   const seen = new Set()
   for (const finding of findings) {
@@ -221,6 +236,7 @@ function buildResult({ name, recipeInfo, findings, frames, minScore }) {
   return {
     name,
     recipe: recipeInfo?.id ?? null,
+    interaction: interaction ?? null,
     score,
     passed: !hasError && score >= minScore,
     minScore,
@@ -230,43 +246,45 @@ function buildResult({ name, recipeInfo, findings, frames, minScore }) {
   }
 }
 
-function makeFinding(code, message, frame) {
-  return { code, ...FINDINGS[code], message, ...(frame === undefined ? {} : { frame }) }
+/** 图标数据体积上限：约为现有图标平均体积的 7 倍 */
+const HEAVY_BYTES = 20 * 1024
+
+function makeFinding(code, message, frame, weight) {
+  return { code, ...FINDINGS[code], ...(weight === undefined ? {} : { weight }), message, ...(frame === undefined ? {} : { frame }) }
 }
 
 /**
  * 审计一段 Lottie 动画（生成图标或已有图标）。
- * options: { name, recipe, samples=24, minScore=80 }
+ * options: { name, recipe, interaction, samples=24, minScore=80 }
+ * interaction 是图标自带的交互方式：loop 图标自动播放，首末帧允许是空的循环接缝；
+ * 其它交互下 AnimatedIcon 停在第 0 帧等触发，首帧为空等于图标不显示。
  */
 export function auditIcon(animation, options = {}) {
   const name = options.name ?? 'icon'
   const minScore = Number.isFinite(options.minScore) ? options.minScore : 80
   const samples = Number.isFinite(options.samples) ? options.samples : 24
   const recipeInfo = resolveRecipe(options.recipe)
+  const interaction = typeof options.interaction === 'string' && options.interaction ? options.interaction : null
+  const loops = interaction === 'loop'
+  const early = (findings, frames = []) => buildResult({
+    name,
+    recipeInfo,
+    interaction,
+    findings,
+    frames,
+    minScore,
+  })
 
   const schema = validateAnimation(animation)
-  if (!schema.ok) {
-    return buildResult({
-      name,
-      recipeInfo,
-      findings: [makeFinding('error.schema', schema.message)],
-      frames: [],
-      minScore,
-    })
-  }
+  if (!schema.ok)
+    return early([makeFinding('error.schema', schema.message)])
 
   let rendered
   try {
     rendered = renderFrames(animation, { samples })
   }
   catch (error) {
-    return buildResult({
-      name,
-      recipeInfo,
-      findings: [makeFinding('error.render', `播放器渲染失败：${error.message}`)],
-      frames: [],
-      minScore,
-    })
+    return early([makeFinding('error.render', `播放器渲染失败：${error.message}`)])
   }
 
   const frames = []
@@ -279,32 +297,53 @@ export function auditIcon(animation, options = {}) {
     }
   }
   catch (error) {
-    return buildResult({
-      name,
-      recipeInfo,
-      findings: [makeFinding('error.render', `帧解析失败：${error.message}`)],
-      frames,
-      minScore,
-    })
+    return early([makeFinding('error.render', `帧解析失败：${error.message}`)], frames)
   }
 
   const findings = []
   const size = animation.w
+  const OOB_TOLERANCE = 0.05
+  // 以 32 画布为基准的绝对阈值（描边范围、跳变位移）按画布大小等比缩放
+  const unit = size / 32
+  // 现有图标单个约 2.7KB；路径太复杂时按需加载的 chunk 会大出一个数量级
+  const bytes = JSON.stringify(animation).length
+  if (bytes > HEAVY_BYTES) {
+    findings.push(makeFinding('warn.heavy', `图标数据 ${(bytes / 1024).toFixed(1)}KB，超过 ${HEAVY_BYTES / 1024}KB（现有图标单个约 2.7KB）；请简化路径、减少顶点`))
+  }
+  const firstFrame = frames[0]
   const lastFrame = frames.at(-1)
-  if (!lastFrame || lastFrame.pathCount === 0)
+  if (!frames.some(frame => frame.pathCount > 0))
+    findings.push(makeFinding('error.empty', '所有采样帧都没有可见图形', lastFrame?.frame))
+  else if (!loops && !lastFrame?.pathCount)
     findings.push(makeFinding('error.empty', '最后一帧没有可见图形', lastFrame?.frame))
+  if (!loops && firstFrame && !firstFrame.pathCount) {
+    findings.push(makeFinding(
+      'error.blankStart',
+      '第 0 帧没有可见图形：未触发交互时图标不显示（只有 loop 交互允许首帧为空）',
+      firstFrame.frame,
+    ))
+  }
 
   for (const frame of frames) {
     if (!frame.bounds)
       continue
     const [minX, minY, maxX, maxY] = frame.bounds
-    if (minX < -0.5 || minY < -0.5 || maxX > size + 0.5 || maxY > size + 0.5) {
-      findings.push(makeFinding('warn.outOfBounds', `图形超出 ${size}×${size} 画布：${frame.bounds.map(v => Math.round(v * 100) / 100).join(', ')}`, frame.frame))
+    // 播放器把坐标保留 2 位小数，容差略高于取整误差
+    if (minX < -OOB_TOLERANCE || minY < -OOB_TOLERANCE || maxX > size + OOB_TOLERANCE || maxY > size + OOB_TOLERANCE) {
+      // 带配方审计的是 forge 产物：幅度已按留白收敛，出界说明有没预料到的运动，单条不过线。
+      // 审计已有图标时画布常被当作视口（图形从画布外进出），只作参考，按原权重计。
+      findings.push(makeFinding(
+        'warn.outOfBounds',
+        `图形超出 ${size}×${size} 画布：${frame.bounds.map(v => Math.round(v * 100) / 100).join(', ')}`,
+        frame.frame,
+        recipeInfo ? undefined : 10,
+      ))
       break
     }
   }
 
-  if (lastFrame?.bounds) {
+  // 静止姿态类规则只对「停在某帧等触发」的图标有意义；loop 图标一直在动，末帧不是静止姿态
+  if (lastFrame?.bounds && !loops) {
     const center = lastFrame.center
     if (Math.abs(center[0] - size / 2) > size * 0.08 || Math.abs(center[1] - size / 2) > size * 0.08)
       findings.push(makeFinding('warn.offCenter', `末帧内容中心 (${center.map(v => Math.round(v * 100) / 100).join(', ')}) 偏离画布中心`, lastFrame.frame))
@@ -315,12 +354,21 @@ export function auditIcon(animation, options = {}) {
       findings.push(makeFinding('warn.large', `末帧内容最大边 ${maxDim.toFixed(2)} 大于画布的 92%`, lastFrame.frame))
     if (lastFrame.strokeWidths.length > 0) {
       const kinds = distinctWithinTolerance(lastFrame.strokeWidths)
-      const outOfRange = lastFrame.strokeWidths.some(width => width < 1 - 1e-6 || width > 4 + 1e-6)
+      const outOfRange = lastFrame.strokeWidths.some(width => width < 1 * unit - 1e-6 || width > 4 * unit + 1e-6)
       if (kinds > 2 || outOfRange)
         findings.push(makeFinding('warn.strokeWidth', `末帧描边宽度种类 ${kinds} 或超出 [1, 4]：${lastFrame.strokeWidths.join(', ')}`, lastFrame.frame))
     }
     if (lastFrame.colors.length > 2)
       findings.push(makeFinding('warn.palette', `末帧颜色超过 2 种：${lastFrame.colors.join(', ')}`, lastFrame.frame))
+    // AnimatedIcon 只把纯黑填充换成主题色（白色当作挖空），其它填充色不会跟随主题
+    const unthemed = lastFrame.fillColors.filter(color => color !== 'rgb(0,0,0)' && color !== 'rgb(255,255,255)')
+    if (unthemed.length > 0) {
+      findings.push(makeFinding(
+        'warn.theme',
+        `填充色 ${unthemed.join(', ')} 不会跟随主题色（AnimatedIcon 只替换纯黑填充），需要换色请改成 #000 或描边`,
+        lastFrame.frame,
+      ))
+    }
   }
 
   if (frames.length >= 2 && frames.every((frame) => {
@@ -336,19 +384,26 @@ export function auditIcon(animation, options = {}) {
     findings.push(makeFinding('warn.still', '所有采样帧的画布空间几何与样式完全相同'))
   }
 
-  const steps = new Array(frames.length).fill(0)
-  for (let i = 1; i < frames.length; i += 1)
-    steps[i] = maxPathDelta(frames[i - 1], frames[i])
+  // steps[i]：第 i-1 → i 帧的运动量。path 数量变化时采样点对不上，记为 null
+  const steps = frames.map((frame, i) => {
+    if (i === 0 || frame.pathCount !== frames[i - 1].pathCount)
+      return null
+    return maxPathDelta(frames[i - 1], frame)
+  })
   for (let i = 2; i <= frames.length - 3; i += 1) {
     const step = steps[i]
-    if (step > 2 && step > 4 * Math.max(steps[i - 1], steps[i + 1])) {
+    // 相邻步没有可比数据时，无法判断是不是突变
+    if (step === null || steps[i - 1] === null || steps[i + 1] === null)
+      continue
+    if (step > 2 * unit && step > 4 * Math.max(steps[i - 1], steps[i + 1])) {
       findings.push(makeFinding('warn.jump', `第 ${frames[i].frame} 帧附近位移 ${step.toFixed(2)} 远大于相邻帧`, frames[i].frame))
       break
     }
   }
 
   if (recipeInfo?.restAtEnd) {
-    const peak = Math.max(...steps)
+    const measured = steps.filter(step => step !== null)
+    const peak = measured.length > 0 ? Math.max(...measured) : 0
     const lastStep = steps.at(-1) ?? 0
     if (steps.length >= 2 && peak > 0.01 && lastStep > peak * 0.25)
       findings.push(makeFinding('warn.abruptEnd', `最后一步位移 ${lastStep.toFixed(2)} 超过峰值步 ${peak.toFixed(2)} 的 25%`, frames.at(-1).frame))
@@ -368,5 +423,5 @@ export function auditIcon(animation, options = {}) {
       findings.push(makeFinding('warn.notAtRest', '末帧静止姿态与首帧不一致', last.frame))
   }
 
-  return buildResult({ name, recipeInfo, findings, frames, minScore })
+  return buildResult({ name, recipeInfo, interaction, findings, frames, minScore })
 }

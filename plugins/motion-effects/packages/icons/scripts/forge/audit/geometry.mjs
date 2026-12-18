@@ -170,10 +170,13 @@ function markFill(occupancy, rings, evenOdd, bounds, size) {
   }
 }
 
-function markStroke(occupancy, polylines, radius, size) {
+function markStroke(occupancy, polylines, radius, size, limit = null) {
   const cell = size / GRID
   const reach = radius + cell * 0.5
   const mark = (x, y) => {
+    // 落在图层裁剪区域之外的区段看不见，不参与占用
+    if (limit && (x < limit[0] - reach || x > limit[2] + reach || y < limit[1] - reach || y > limit[3] + reach))
+      return
     const minCol = Math.max(0, Math.floor((x - reach) / cell))
     const maxCol = Math.min(GRID - 1, Math.floor((x + reach) / cell))
     const minRow = Math.max(0, Math.floor((y - reach) / cell))
@@ -236,6 +239,76 @@ function uniformSamples(polylines) {
   return points
 }
 
+/** 一组折线的外接框（可向外扩 pad） */
+function polylineBounds(polylines, pad = 0) {
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (const line of polylines) {
+    for (const [x, y] of line) {
+      minX = Math.min(minX, x)
+      minY = Math.min(minY, y)
+      maxX = Math.max(maxX, x)
+      maxY = Math.max(maxY, y)
+    }
+  }
+  return [minX - pad, minY - pad, maxX + pad, maxY + pad]
+}
+
+/** 两个外接框的交集；不相交时返回 null */
+function intersectBounds(a, b) {
+  const minX = Math.max(a[0], b[0])
+  const minY = Math.max(a[1], b[1])
+  const maxX = Math.min(a[2], b[2])
+  const maxY = Math.min(a[3], b[3])
+  return minX <= maxX && minY <= maxY ? [minX, minY, maxX, maxY] : null
+}
+
+/** 裁剪区域里没有任何图形：引用它的图层整块不可见 */
+const EMPTY_CLIP = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY]
+
+/**
+ * 裁剪/遮罩元素里所有图形的外接框，乘上引用它的那个图层的矩阵。
+ * 不求裁剪区域的具体形状，只按外接框近似——足以判断图形有没有被整块裁掉。
+ */
+function clipBoundsOf(clipElement, matrix) {
+  let bounds = null
+  const collect = (element, local) => {
+    const next = multiply(local, parseMatrix(element.getAttribute('transform')))
+    const tag = element.localName
+    let box = null
+    if (tag === 'path') {
+      const subpaths = parseSvgPath(element.getAttribute('d') ?? '').filter(subpath => subpath.vertices.length >= 2)
+      const polylines = sampleSubpaths(subpaths, next)
+      if (polylines.length > 0)
+        box = polylineBounds(polylines)
+    }
+    else if (tag === 'rect') {
+      const x = attrNumber(element, 'x', 0)
+      const y = attrNumber(element, 'y', 0)
+      const [first, second] = [[x, y], [x + attrNumber(element, 'width', 0), y + attrNumber(element, 'height', 0)]]
+        .map(point => applyPoint(next, point))
+      box = [
+        Math.min(first[0], second[0]),
+        Math.min(first[1], second[1]),
+        Math.max(first[0], second[0]),
+        Math.max(first[1], second[1]),
+      ]
+    }
+    if (box) {
+      bounds = bounds
+        ? [Math.min(bounds[0], box[0]), Math.min(bounds[1], box[1]), Math.max(bounds[2], box[2]), Math.max(bounds[3], box[3])]
+        : box
+    }
+    for (const child of element.children)
+      collect(child, next)
+  }
+  for (const child of clipElement.children)
+    collect(child, matrix)
+  return bounds
+}
+
 /**
  * 解析播放器渲染出的单帧 SVG，换算成画布空间的几何/样式统计。
  */
@@ -251,6 +324,7 @@ export function analyzeFrame(svg, { size = 32 } = {}) {
 
   const occupancy = new Uint8Array(GRID * GRID)
   const colors = new Set()
+  const fillColors = new Set()
   const strokeWidths = []
   const styleParts = []
   const pathSamples = []
@@ -268,7 +342,9 @@ export function analyzeFrame(svg, { size = 32 } = {}) {
     bounds[3] = Math.max(bounds[3], next[3])
   }
 
-  const visit = (element, alpha, matrix) => {
+  const byId = new Map([...root.querySelectorAll('[id]')].map(element => [element.getAttribute('id'), element]))
+
+  const visit = (element, alpha, matrix, clip) => {
     const tag = element.localName
     if (tag === 'defs' || tag === 'title' || tag === 'desc')
       return
@@ -278,9 +354,17 @@ export function analyzeFrame(svg, { size = 32 } = {}) {
     if (nextAlpha <= 0)
       return
     const nextMatrix = multiply(matrix, parseMatrix(element.getAttribute('transform')))
+    // 图层的裁剪/遮罩让画布外的部分看不见。根节点的画布裁剪除外：出界检测靠的就是画布外的部分
+    let nextClip = clip
+    const reference = (element.getAttribute('clip-path') ?? element.getAttribute('mask') ?? '').match(/^url\(#([^)]+)\)$/)
+    if (reference && element.parentElement !== root) {
+      const clipElement = byId.get(reference[1])
+      const cut = clipElement ? clipBoundsOf(clipElement, nextMatrix) : null
+      nextClip = cut ? ((clip ? intersectBounds(clip, cut) : cut) ?? EMPTY_CLIP) : EMPTY_CLIP
+    }
     if (tag !== 'path') {
       for (const child of element.children)
-        visit(child, nextAlpha, nextMatrix)
+        visit(child, nextAlpha, nextMatrix, nextClip)
       return
     }
 
@@ -302,6 +386,10 @@ export function analyzeFrame(svg, { size = 32 } = {}) {
     const polylines = sampleSubpaths(subpaths, nextMatrix)
     if (polylines.length === 0)
       return
+    // 被裁剪整个挡住的 path 不算可见图形
+    const visible = nextClip ? intersectBounds(polylineBounds(polylines, strokeVisible ? strokeWidth / 2 : 0), nextClip) : true
+    if (!visible)
+      return
     pathCount += 1
 
     const fillAlpha = nextAlpha * attrNumber(element, 'fill-opacity', 1)
@@ -312,49 +400,32 @@ export function analyzeFrame(svg, { size = 32 } = {}) {
 
     if (fillVisible) {
       colors.add(fillColor)
+      fillColors.add(fillColor)
       const evenOdd = element.getAttribute('fill-rule') === 'evenodd'
-      let minX = Number.POSITIVE_INFINITY
-      let minY = Number.POSITIVE_INFINITY
-      let maxX = Number.NEGATIVE_INFINITY
-      let maxY = Number.NEGATIVE_INFINITY
-      for (const line of polylines) {
-        for (const [x, y] of line) {
-          minX = Math.min(minX, x)
-          minY = Math.min(minY, y)
-          maxX = Math.max(maxX, x)
-          maxY = Math.max(maxY, y)
-        }
-      }
-      markFill(occupancy, rings, evenOdd, [minX, minY, maxX, maxY], canvasSize)
+      const box = polylineBounds(polylines)
+      const shown = nextClip ? intersectBounds(box, nextClip) : box
+      if (shown)
+        markFill(occupancy, rings, evenOdd, shown, canvasSize)
       styleParts.push(`f:${fillColor}:${Math.round(fillAlpha * 100) / 100}`)
-      includeBounds([minX, minY, maxX, maxY])
+      if (shown)
+        includeBounds(shown)
     }
     if (strokeVisible) {
       colors.add(strokeColor)
-      markStroke(occupancy, polylines, strokeWidth / 2, canvasSize)
+      markStroke(occupancy, polylines, strokeWidth / 2, canvasSize, nextClip)
       const roundedWidth = Math.round(strokeWidth * 100) / 100
       strokeWidths.push(roundedWidth)
       styleParts.push(`s:${strokeColor}:${Math.round(strokeAlpha * 100) / 100}:${roundedWidth}`)
-      let minX = Number.POSITIVE_INFINITY
-      let minY = Number.POSITIVE_INFINITY
-      let maxX = Number.NEGATIVE_INFINITY
-      let maxY = Number.NEGATIVE_INFINITY
-      for (const line of polylines) {
-        for (const [x, y] of line) {
-          minX = Math.min(minX, x)
-          minY = Math.min(minY, y)
-          maxX = Math.max(maxX, x)
-          maxY = Math.max(maxY, y)
-        }
-      }
-      const half = strokeWidth / 2
-      includeBounds([minX - half, minY - half, maxX + half, maxY + half])
+      const box = polylineBounds(polylines, strokeWidth / 2)
+      const shown = nextClip ? intersectBounds(box, nextClip) : box
+      if (shown)
+        includeBounds(shown)
     }
     pathSamples.push(uniformSamples(polylines))
   }
 
   for (const child of root.children)
-    visit(child, 1, IDENTITY)
+    visit(child, 1, IDENTITY, null)
 
   if (pathCount === 0) {
     return {
@@ -364,6 +435,7 @@ export function analyzeFrame(svg, { size = 32 } = {}) {
       pathCount: 0,
       strokeWidths: [],
       colors: [],
+      fillColors: [],
       geometrySignature: 'empty',
       pathSamples: [],
     }
@@ -378,6 +450,7 @@ export function analyzeFrame(svg, { size = 32 } = {}) {
     pathCount,
     strokeWidths: uniqueWidths,
     colors: uniqueColors,
+    fillColors: [...fillColors].sort(),
     geometrySignature: signature,
     pathSamples,
   }

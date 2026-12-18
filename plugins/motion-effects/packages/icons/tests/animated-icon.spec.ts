@@ -22,10 +22,13 @@ async function mountIcon(props: IconProps) {
 }
 
 describe('AnimatedIcon 注册表', () => {
-  it('收录 300 个图标，名字唯一', async () => {
+  it('收录全部图标，名字唯一且为 kebab-case', async () => {
     const catalog = await loadAnimatedIconCatalog()
-    expect(catalog.icons).toHaveLength(300)
-    expect(new Set(catalog.icons.map(icon => icon.name)).size).toBe(300)
+    // 数量不写死：上游 300 个之外，icons:forge 还会继续往 icons-data 里装新图标
+    expect(catalog.icons.length).toBeGreaterThanOrEqual(300)
+    const names = catalog.icons.map(icon => icon.name)
+    expect(new Set(names).size).toBe(names.length)
+    for (const name of names) expect(name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   })
 
   it('每个图标都有分类与合法的默认交互', async () => {

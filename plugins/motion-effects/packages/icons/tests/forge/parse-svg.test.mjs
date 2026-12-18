@@ -185,4 +185,77 @@ describe('parseSvg', () => {
     expect(source.paths[0].bbox[0]).toBeCloseTo(1, 5)
     expect(source.paths[1].bbox[0]).toBeCloseTo(5, 5)
   })
+
+  it('shrinks the drawing into a safe area with inset', () => {
+    const source = parseSvg(strokeSvg('<rect x="0" y="0" width="24" height="24" fill="#000"/>'), { inset: 12.5 })
+    const [minX, minY, maxX, maxY] = source.paths[0].bbox
+    expect(minX).toBeCloseTo(2, 5)
+    expect(minY).toBeCloseTo(2, 5)
+    expect(maxX).toBeCloseTo(30, 5)
+    expect(maxY).toBeCloseTo(30, 5)
+    expect(() => parseSvg(strokeSvg('<rect width="4" height="4"/>'), { inset: 40 })).toThrow(/inset/)
+  })
+
+  it('rejects a CSS transform inside the inline style instead of dropping it', () => {
+    // style 里的 transform 语法带单位，和 transform 属性不同；静默忽略会让图形错位
+    expect(() => parseSvg(strokeSvg('<rect x="2" y="2" width="6" height="6" fill="#000" style="transform:translate(6px,0)"/>'))).toThrow(/transform/)
+  })
+
+  it('honours transform-origin in user units and rejects ambiguous values', () => {
+    const source = parseSvg(strokeSvg('<rect x="2" y="2" width="6" height="6" fill="#000" transform-origin="5 5" transform="rotate(90)"/>'))
+    // 绕自身中心 (5,5) 转 90°：外接框不变
+    const scale = 32 / 24
+    const [minX, minY, maxX, maxY] = source.paths[0].bbox
+    expect(minX).toBeCloseTo(2 * scale, 5)
+    expect(minY).toBeCloseTo(2 * scale, 5)
+    expect(maxX).toBeCloseTo(8 * scale, 5)
+    expect(maxY).toBeCloseTo(8 * scale, 5)
+    // 关键字/百分比依赖参考盒，不同浏览器不一致，直接报错
+    expect(() => parseSvg(strokeSvg('<rect x="2" y="2" width="6" height="6" transform-origin="center" transform="rotate(90)"/>'))).toThrow(/transform-origin/)
+    expect(() => parseSvg(strokeSvg('<rect x="2" y="2" width="6" height="6" transform-origin="50% 50%" transform="rotate(90)"/>'))).toThrow(/transform-origin/)
+  })
+
+  it('resolves currentColor against the color property', () => {
+    const source = parseSvg(strokeSvg(
+      '<g color="#ff0000"><path d="M0 0h10v10H0z" fill="currentColor"/></g>'
+      + '<path d="M0 0h10v10H0z" fill="currentColor" style="color:#00ff00"/>'
+      + '<path d="M0 0h10v10H0z" stroke="currentColor" fill="none"/>',
+    ))
+    expect(source.paths[0].style.fill.slice(0, 3)).toEqual([1, 0, 0])
+    expect(source.paths[1].style.fill.slice(0, 3)).toEqual([0, 1, 0])
+    // 没写 color 时 currentColor 是黑色，正好能被 AnimatedIcon 的主题色覆盖
+    expect(source.paths[2].style.stroke.slice(0, 3)).toEqual([0, 0, 0])
+  })
+
+  it('drops a stroke-less line and keeps a stroke-less polyline', () => {
+    // SVG 里 <line> 没有描边就不显示；<polyline> 的填充是有效的
+    expect(() => parseSvg(strokeSvg('<line x1="4" y1="4" x2="20" y2="20"/>'))).toThrow(/没有可绘制/)
+    expect(parseSvg(strokeSvg('<polyline points="4,4 12,20 20,4"/>')).paths).toHaveLength(1)
+  })
+
+  it('carries stroke-miterlimit and paint-order through to the style', () => {
+    const sharp = parseSvg(strokeSvg('<path d="M4 20L12 4L20 20" fill="none" stroke="#000" stroke-width="4" stroke-miterlimit="2"/>')).paths[0].style
+    expect(sharp.miterLimit).toBe(2)
+    expect(sharp.paintOrder).toBe('fill-first')
+    const outlined = parseSvg(strokeSvg('<path d="M4 4h16v16H4z" fill="#f00" stroke="#00f" stroke-width="2" paint-order="stroke fill"/>')).paths[0].style
+    expect(outlined.paintOrder).toBe('stroke-first')
+  })
+
+  it('follows preserveAspectRatio meet/slice with alignment and rejects none', () => {
+    const body = '<rect x="0" y="0" width="48" height="24" fill="#000"/>'
+    const withAspect = aspect => parseSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 24" preserveAspectRatio="${aspect}">${body}</svg>`).paths[0].bbox
+    // slice：放大到铺满，宽度溢出画布
+    const slice = withAspect('xMidYMid slice')
+    expect(slice[0]).toBeCloseTo(-16, 5)
+    expect(slice[2]).toBeCloseTo(48, 5)
+    expect(slice[1]).toBeCloseTo(0, 5)
+    expect(slice[3]).toBeCloseTo(32, 5)
+    // meet + 左上对齐：不居中
+    const corner = withAspect('xMinYMin meet')
+    expect(corner[0]).toBeCloseTo(0, 5)
+    expect(corner[1]).toBeCloseTo(0, 5)
+    expect(corner[2]).toBeCloseTo(32, 5)
+    expect(corner[3]).toBeCloseTo(16, 5)
+    expect(() => withAspect('none')).toThrow(/preserveAspectRatio/)
+  })
 })

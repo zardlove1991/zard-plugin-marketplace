@@ -1,4 +1,4 @@
-export function parseArgs(argv, { booleans = new Set() } = {}) {
+export function parseArgs(argv, { booleans = new Set(), known } = {}) {
   // pnpm 通过 `script -- args` 传参时会把 `--` 原样传给脚本
   const input = argv[0] === '--' ? argv.slice(1) : argv
   const positionals = []
@@ -15,6 +15,9 @@ export function parseArgs(argv, { booleans = new Set() } = {}) {
     }
     const body = token.slice(2)
     const equals = body.indexOf('=')
+    // 拼错的选项若被忽略，命令会带着默认值正常退出，所以直接报错
+    if (known && !known.has(equals === -1 ? body : body.slice(0, equals)))
+      throw new Error(`未知选项 --${equals === -1 ? body : body.slice(0, equals)}`)
     if (equals !== -1) {
       const key = body.slice(0, equals)
       const value = body.slice(equals + 1)

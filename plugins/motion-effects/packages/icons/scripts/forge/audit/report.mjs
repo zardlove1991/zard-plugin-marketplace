@@ -28,6 +28,7 @@ function buildMarkdown(result) {
     `# Audit: ${result.name}`,
     '',
     `- 配方: ${result.recipe ?? '-'}`,
+    `- 交互: ${result.interaction ?? '-'}`,
     `- 得分: ${result.score}/100（${result.passed ? '通过' : '未通过'}，门槛 ${result.minScore}）`,
     `- 采样帧: ${result.samples}`,
     '',
@@ -87,6 +88,7 @@ export function writeReport(result, outDir, { keepFrames = false } = {}) {
   const report = {
     name: result.name,
     recipe: result.recipe ?? null,
+    interaction: result.interaction ?? null,
     score: result.score,
     passed: result.passed,
     minScore: result.minScore,

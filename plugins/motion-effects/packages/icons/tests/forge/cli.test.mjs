@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { parseSvg } from '../../scripts/forge/parse-svg.mjs'
 import { buildForgeAnimation } from '../../scripts/forge/build-lottie.mjs'
 import { auditIcon } from '../../scripts/forge/audit/audit.mjs'
@@ -37,9 +37,19 @@ function makeData(name = 'spark') {
   }
 }
 
+const tempDirs = []
+
 function tempDir(prefix) {
-  return mkdtempSync(join(tmpdir(), prefix))
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
 }
+
+// 每个用例的临时目录用完即删，不在系统临时目录里越积越多
+afterEach(() => {
+  for (const dir of tempDirs.splice(0))
+    rmSync(dir, { recursive: true, force: true })
+})
 
 function runNode(script, args) {
   return spawnSync(process.execPath, [script, ...args], {
@@ -216,6 +226,8 @@ describe('CLI', () => {
     expect(existsSync(join(reportDir, 'report.json'))).toBe(true)
     expect(existsSync(join(reportDir, 'sheet.svg'))).toBe(true)
     expect(JSON.parse(readFileSync(join(reportDir, 'report.json'), 'utf8')).passed).toBe(true)
+    // 审计要知道图标怎么用：非 loop 交互下第 0 帧必须可见
+    expect(JSON.parse(readFileSync(join(reportDir, 'report.json'), 'utf8')).interaction).toBe('hover-replay')
 
     const auditDir = join(dir, 'audit-cli')
     const auditResult = runNode(auditScript, ['--file', outFile, '--out', auditDir, '--recipe', 'pop'])
@@ -262,8 +274,8 @@ describe('CLI', () => {
     ]
     const first = runNode(forgeScript, baseArgs)
     expect(first.status, first.stderr).toBe(0)
-    expect(first.stdout).toContain('icons:gen')
-    expect(first.stdout).toContain('motion-effects-docs icons:index')
+    expect(first.stderr).toContain('icons:gen')
+    expect(first.stderr).toContain('motion-effects-docs icons:index')
     const installed = JSON.parse(readFileSync(join(dataDir, 'check-installed.json'), 'utf8'))
     expect(installed.keywords).toEqual(['check', 'done'])
     expect(installed.animation.layers[0].shapes[0].it.some(item => item.ty === 'tm')).toBe(true)
@@ -279,6 +291,124 @@ describe('CLI', () => {
     expect(JSON.parse(readFileSync(catalogPath, 'utf8')).icons).toHaveLength(1)
   })
 
+  it('refuses a full-bleed icon until --inset reserves a safe area', () => {
+    const dir = tempDir('forge-cli-inset-')
+    const base = [
+      resolve(fixtures, 'full-bleed.svg'),
+      '--name', 'bleed',
+      '--recipe', 'bounce',
+      '--out', join(dir, 'bleed.json'),
+      '--report-dir', join(dir, 'report'),
+    ]
+    const refused = runNode(forgeScript, base)
+    expect(refused.status).toBe(1)
+    expect(refused.stderr).toContain('--inset')
+    expect(existsSync(join(dir, 'bleed.json'))).toBe(false)
+
+    // 上下各留 20% 的一半 = 3.2，默认幅度 3 放得下
+    const reserved = runNode(forgeScript, [...base, '--inset', '20'])
+    expect(reserved.status, reserved.stderr).toBe(0)
+    expect(reserved.stderr).toContain('inset 20%')
+
+    const tooMuch = runNode(forgeScript, [...base, '--inset', '50'])
+    expect(tooMuch.status).toBe(1)
+    expect(tooMuch.stderr).toContain('inset')
+  })
+
+  it('reports an amplitude clamped to the free space', () => {
+    const dir = tempDir('forge-cli-clamp-')
+    const result = runNode(forgeScript, [
+      resolve(fixtures, 'trash-2.svg'),
+      '--name', 'trash',
+      '--recipe', 'bounce',
+      '--out', join(dir, 'trash.json'),
+      '--report-dir', join(dir, 'report'),
+    ])
+    expect(result.status, result.stderr).toBe(0)
+    // 上方只留 1.33：默认幅度 3 被收敛到 1.33
+    expect(result.stderr).toContain('3 → 1.33')
+    const data = JSON.parse(readFileSync(join(dir, 'trash.json'), 'utf8'))
+    expect(data.animation.op).toBe(18)
+  })
+
+  it('validates metadata before writing, not only when installing', () => {
+    const dir = tempDir('forge-cli-meta-')
+    const forge = extra => runNode(forgeScript, [
+      resolve(fixtures, 'spark.svg'),
+      '--name', 'spark',
+      '--recipe', 'pop',
+      '--out', join(dir, 'spark.json'),
+      '--report-dir', join(dir, 'report'),
+      ...extra,
+    ])
+    // 交互方式写错：组件不会触发任何动画，图标等于不动
+    const interaction = forge(['--interaction', 'hover-replayy'])
+    expect(interaction.status).toBe(1)
+    expect(interaction.stderr).toContain('interaction')
+    const title = forge(['--title', '   '])
+    expect(title.status).toBe(1)
+    expect(title.stderr).toContain('title')
+    expect(existsSync(join(dir, 'spark.json'))).toBe(false)
+  })
+
+  it('refuses to install without an audit unless forced', () => {
+    const dir = tempDir('forge-cli-noaudit-')
+    const catalogPath = join(dir, 'catalog.json')
+    writeFileSync(catalogPath, JSON.stringify({ categories: ['Other'], icons: [] }))
+    const base = [
+      resolve(fixtures, 'spark.svg'),
+      '--name', 'spark',
+      '--recipe', 'pop',
+      '--install',
+      '--no-audit',
+      '--data-dir', join(dir, 'data'),
+      '--catalog', catalogPath,
+    ]
+    const refused = runNode(forgeScript, base)
+    expect(refused.status).toBe(1)
+    expect(refused.stderr).toContain('审计')
+    expect(existsSync(join(dir, 'data', 'spark.json'))).toBe(false)
+
+    const forced = runNode(forgeScript, [...base, '--force'])
+    expect(forced.status, forced.stderr).toBe(0)
+    expect(existsSync(join(dir, 'data', 'spark.json'))).toBe(true)
+  })
+
+  it('rejects misspelled options instead of falling back to defaults', () => {
+    const dir = tempDir('forge-cli-typo-')
+    const result = runNode(forgeScript, [
+      resolve(fixtures, 'spark.svg'),
+      '--name', 'spark',
+      '--recipe', 'pop',
+      '--durations', '0.5',
+      '--out', join(dir, 'spark.json'),
+      '--report-dir', join(dir, 'report'),
+    ])
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('--durations')
+    expect(existsSync(join(dir, 'spark.json'))).toBe(false)
+
+    const audit = runNode(auditScript, ['--name', 'heart', '--out', join(dir, 'audit'), '--min-scores', '90'])
+    expect(audit.status).toBe(1)
+    expect(audit.stderr).toContain('--min-scores')
+  })
+
+  it('prints only the icon JSON on stdout when writing nowhere', () => {
+    // 不带 --out / --install 时 stdout 是图标数据，要能直接管道给 jq 或重定向
+    const dir = tempDir('forge-cli-stdout-')
+    const result = runNode(forgeScript, [
+      resolve(fixtures, 'trash-2.svg'),
+      '--name', 'trash',
+      '--recipe', 'bounce',
+      '--report-dir', join(dir, 'report'),
+    ])
+    expect(result.status, result.stderr).toBe(0)
+    expect(JSON.parse(result.stdout).name).toBe('trash')
+    // 进度与提示走 stderr
+    expect(result.stderr).toContain('audit')
+    expect(result.stderr).toContain('3 → 1.33')
+  })
+
   it('audits an installed icon by name', () => {
     const dir = tempDir('forge-cli-by-name-')
     const result = runNode(auditScript, ['--name', 'heart', '--out', join(dir, 'heart')])
@@ -286,6 +416,22 @@ describe('CLI', () => {
     const report = JSON.parse(readFileSync(join(dir, 'heart', 'report.json'), 'utf8'))
     expect(report.name).toBe('heart')
     expect(report.frames ?? report.samples).toBeDefined()
+  })
+
+  it('reads the icon interaction so loop seam frames are accepted', () => {
+    const dir = tempDir('forge-cli-loop-')
+    const loop = runNode(auditScript, ['--name', 'loading', '--out', join(dir, 'loading')])
+    expect(loop.status, loop.stderr).toBe(0)
+    const report = JSON.parse(readFileSync(join(dir, 'loading', 'report.json'), 'utf8'))
+    expect(report.interaction).toBe('loop')
+    expect(report.findings.map(finding => finding.code)).not.toContain('error.empty')
+
+    // 同一段动画若按 hover 使用，首帧为空就是图标不显示
+    const hover = runNode(auditScript, ['--name', 'loading', '--interaction', 'hover', '--out', join(dir, 'hover')])
+    expect(hover.status).toBe(1)
+    const hoverReport = JSON.parse(readFileSync(join(dir, 'hover', 'report.json'), 'utf8'))
+    expect(hoverReport.interaction).toBe('hover')
+    expect(hoverReport.findings.map(finding => finding.code)).toEqual(['error.empty', 'error.blankStart'])
   })
 
   it('accepts the leading -- forwarded by pnpm script invocations', () => {

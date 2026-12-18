@@ -29,7 +29,8 @@ export function staticProp(value) {
 }
 
 /**
- * points: [{ t, s, ease? }]，s 可为数字或数组。
+ * points: [{ t, s, ease?, hold? }]，s 可为数字或数组。
+ * hold: true 的关键帧在下一帧到来前保持自己的值（播放器的 h: 1），不带缓动。
  * 返回本仓库播放器可用的动画属性对象；最后一个关键帧不带 i/o。
  */
 export function animatedProp(points, { dims } = {}) {
@@ -49,11 +50,13 @@ export function animatedProp(points, { dims } = {}) {
     const ease = point.ease ?? 'easeInOut'
     if (!EASINGS[ease])
       throw new Error(`未知缓动 "${ease}"`)
-    return { t, s, ease }
+    return { t, s, ease, hold: point.hold === true }
   })
   const keyframes = normalized.map((point, index) => {
     if (index === normalized.length - 1)
       return { t: point.t, s: point.s }
+    if (point.hold)
+      return { t: point.t, s: point.s, h: 1 }
     const [x1, y1, x2, y2] = EASINGS[point.ease]
     const fill = value => new Array(expectedDims).fill(value)
     return {

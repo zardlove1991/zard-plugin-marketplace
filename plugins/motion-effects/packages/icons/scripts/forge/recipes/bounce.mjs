@@ -6,6 +6,9 @@ export default {
   title: '弹跳',
   defaultDuration: 0.6,
   defaultAmplitude: 3,
+  // 刚性运动：所有图层共用整个图标的锚点，默认不交错
+  rigid: true,
+  defaultStagger: 0,
   restFrame: 'last',
   restAtEnd: true,
   startsAtRest: true,
