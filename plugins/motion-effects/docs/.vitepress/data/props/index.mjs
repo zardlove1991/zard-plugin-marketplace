@@ -32,6 +32,7 @@ import lanyard from './lanyard.mjs'
 import circularGallery from './circular-gallery.mjs'
 import stack from './stack.mjs'
 import ghostFibers from './ghost-fibers.mjs'
+import readingMorphCard from './reading-morph-card.mjs'
 import animatedIcon from './animated-icon.mjs'
 
 export const PROP_SCHEMAS = {
@@ -65,6 +66,7 @@ export const PROP_SCHEMAS = {
   'circular-gallery': circularGallery,
   stack: stack,
   'ghost-fibers': ghostFibers,
+  'reading-morph-card': readingMorphCard,
   'animated-icon': animatedIcon
 }
 

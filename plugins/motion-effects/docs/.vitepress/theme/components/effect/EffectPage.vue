@@ -35,6 +35,7 @@ import LanyardStage from '../../demos/LanyardStage.vue'
 import CircularGalleryStage from '../../demos/CircularGalleryStage.vue'
 import StackStage from '../../demos/StackStage.vue'
 import GhostFibersStage from '../../demos/GhostFibersStage.vue'
+import ReadingMorphCardStage from '../../demos/ReadingMorphCardStage.vue'
 import AnimatedIconStage from '../../demos/AnimatedIconStage.vue'
 import StageFrame from './StageFrame.vue'
 import CustomizePanel from './CustomizePanel.vue'
@@ -94,6 +95,7 @@ const STAGES = {
   'circular-gallery': CircularGalleryStage,
   stack: StackStage,
   'ghost-fibers': GhostFibersStage,
+  'reading-morph-card': ReadingMorphCardStage,
   'animated-icon': AnimatedIconStage
 }
 

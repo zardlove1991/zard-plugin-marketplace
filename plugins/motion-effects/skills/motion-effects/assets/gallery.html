@@ -730,6 +730,13 @@ const EFFECTS = [
     props: ['glowColor / lineColor / secondaryColor', 'gradient / layers / waves / twist', 'threads / volume / spread / scale / rotation', 'perspective / density / thickness / fiberStyle', 'tips / foldGlow / speed / flow / rollSpeed', 'depthOfField / focusDepth / particles / sparkle', 'glow / brightness / vignette / grain', 'mouseInteraction / hoverEffect / mouseStrength / pulseOnClick', 'intro / lightMode / paused / dpr'],
     note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）；飘带几何在顶点着色器里算，亮部经 5 级降采样 bloom 链后合成；需要 WebGL2，渲染分辨率封顶 2400px。'
   },
+    {
+    id: 'reading-morph-card', name: 'ReadingMorphCard', zh: '阅读 Morph 卡片', cat: '卡片与容器', vue: 'hard',
+    desc: '一张书卡两种形态：暗面绘画卡在悬停 / 聚焦 / 点击时 morph 成亮面，画框内嵌场景轮播、标题位移、双色墨迹裁剪。',
+    deps: [], demo: 'reading-morph-card.html', source: 'react/components/ui/ReadingMorphCard.tsx',
+    props: ['title / author / synopsis', 'stats / scenes', 'resumeLabel / open (v-model:open)', 'width / height / fontHref'],
+    note: '零第三方依赖：弹簧、双布局测量与双色墨迹裁剪在 useReadingMorphCard.ts，纯函数独立导出便于单测；场景图默认 Unsplash（需联网）。'
+  },
   {
     id: 'stepper', name: 'Stepper', zh: '分步引导', cat: '操作与反馈', vue: 'mid',
     desc: '分步引导：数字 / 圆点 / 条形指示器，横向与纵向布局，滑动切换与弹簧高度动画。',

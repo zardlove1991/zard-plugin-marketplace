@@ -38,4 +38,5 @@ export const PREVIEWS = {
   'stack': { webm: '/previews/stack.webm', mp4: '/previews/stack.mp4', poster: '/previews/stack.webp' },
   'animated-icon': { webm: '/previews/animated-icon.webm', mp4: '/previews/animated-icon.mp4', poster: '/previews/animated-icon.webp' },
   'ghost-fibers': { webm: '/previews/ghost-fibers.webm', mp4: '/previews/ghost-fibers.mp4', poster: '/previews/ghost-fibers.webp' },
+  'reading-morph-card': { webm: '/previews/reading-morph-card.webm', mp4: '/previews/reading-morph-card.mp4', poster: '/previews/reading-morph-card.webp' },
 }

@@ -260,6 +260,13 @@ export const EFFECTS = [
     deps: [], demo: 'ghost-fibers.html', source: 'react/components/ui/GhostFibers.jsx',
     props: ['glowColor / lineColor / secondaryColor', 'gradient / layers / waves / twist', 'threads / volume / spread / scale / rotation', 'perspective / density / thickness / fiberStyle', 'tips / foldGlow / speed / flow / rollSpeed', 'depthOfField / focusDepth / particles / sparkle', 'glow / brightness / vignette / grain', 'mouseInteraction / hoverEffect / mouseStrength / pulseOnClick', 'intro / lightMode / paused / dpr'],
     note: '零第三方依赖（纯 WebGL2 + 原生 pointer 事件）：飘带几何在顶点着色器里算，每根纤维用 4 顶点条带画成点 / 短划 / 连续线；亮部经 5 级降采样 bloom 链后再与场景合成，浅色模式改走墨迹通道。需要 WebGL2，拿不到时根节点 data-status="error"；渲染分辨率封顶 2400px，弱机建议把 dpr 降到 1。Vue 实装把常量 / shader / 矩阵工具放进 ghostFibersCore.ts，引擎在 useGhostFibers.ts，逐帧状态不进响应式。'
+  },
+  {
+    id: 'reading-morph-card', name: 'ReadingMorphCard', zh: '阅读 Morph 卡片', cat: '卡片与容器', vue: 'hard', vueReady: true, height: 620,
+    desc: '一张书卡两种形态：暗面是满幅绘画与统计，悬停 / 聚焦 / 点击后 morph 成亮面，画框内嵌场景轮播、标题下沉放大、按钮落到底部，文字用双色墨迹随画框边缘裁剪。',
+    deps: [], demo: 'reading-morph-card.html', source: 'react/components/ui/ReadingMorphCard.tsx',
+    props: ['title / author / synopsis', 'stats / scenes', 'resumeLabel', 'open (v-model:open)', 'width / height', 'fontHref'],
+    note: '零第三方依赖：弹簧临界阻尼、双 ghost 布局测量、双色墨迹裁剪全在 useReadingMorphCard.ts，逐帧状态不进响应式；纯函数独立导出便于单测。场景图默认 Unsplash（需联网），fontHref 走外链、可传 null 自带字体。prefers-reduced-motion 下两面直接切换不做 morph。'
   }
 ]
 

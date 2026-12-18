@@ -411,5 +411,21 @@ export const CHOREO = {
         await pause(page, 700)
       }
     }
-  }
+  },
+
+  'reading-morph-card': {
+    css: hide('.intro'),
+    async run(page, { width, height }) {
+      const x = width / 2, y = height / 2
+      // 从卡片外扫入触发 morph，再在卡片中部小幅移动让轮播与双色墨迹可见
+      await page.mouse.move(x - 260, y - 160, { steps: 8 })
+      await pause(page, 500)
+      await page.mouse.move(x, y, { steps: 18 })
+      await pause(page, 1600)
+      await page.mouse.move(x + 60, y - 40, { steps: 10 })
+      await pause(page, 1400)
+      await page.mouse.move(x - 40, y + 50, { steps: 10 })
+      await pause(page, 1200)
+    }
+  },
 }

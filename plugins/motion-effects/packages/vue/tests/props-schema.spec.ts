@@ -78,7 +78,7 @@ const schemas = Object.values(PROP_SCHEMAS) as Schema[]
 
 describe('文档 props 清单 ⇄ 组件实现', () => {
   it('31 份清单都有对应的 Vue 组件', () => {
-    expect(schemas).toHaveLength(31)
+    expect(schemas).toHaveLength(32)
     for (const schema of schemas) {
       expect(loaderFor(schema.component), `${schema.component} 没有对应的 .vue 文件`).toBeTypeOf(
         'function'

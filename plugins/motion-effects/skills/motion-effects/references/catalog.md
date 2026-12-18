@@ -1,7 +1,7 @@
-# 特效目录（35 个）
+# 特效目录（36 个）
 
 > 路径均相对 `skills/motion-effects/`。
-> **全部 35 个都已移植成 Vue 3 组件并发布为 `@motion-effects/vue`**：Vue 3 / Nuxt 项目 `pnpm add @motion-effects/vue` 后，按所用组件装对应可选 peer（`motion-v` / 图标库 / `three` / `gsap` / 字体均不随包安装，矩阵见 `../../packages/vue/README.md`），推荐子路径默认导入；不要复制源码（例外条件见 `SKILL.md` 核心原则）。下表里的 Vue 难度只在**改组件内部 / 移植新特效**时才需要关心。
+> **全部 36 个都已移植成 Vue 3 组件并发布为 `@motion-effects/vue`**：Vue 3 / Nuxt 项目 `pnpm add @motion-effects/vue` 后，按所用组件装对应可选 peer（`motion-v` / 图标库 / `three` / `gsap` / 字体均不随包安装，矩阵见 `../../packages/vue/README.md`），推荐子路径默认导入；不要复制源码（例外条件见 `SKILL.md` 核心原则）。下表里的 Vue 难度只在**改组件内部 / 移植新特效**时才需要关心。
 > **Vue 难度**：`易` ≈ 1–2 小时直译；`中` ≈ 半天，需处理 ref / 生命周期 / motion-v；`难` ≈ 1–2 天，含 WebGL / three.js / canvas 大组件。
 > **源文件**默认指 `assets/react/components/ui/`，演示指 `assets/demos/`。
 
@@ -68,6 +68,7 @@
 | 32 | `CircularGallery` | 卡片与容器 | WebGL2 环形画廊：卡片沿弧线排布，拖拽 / 滚轮移动、点击展开大图 | 无 | CSS 文件 | 难 |
 | 33 | `Stack` | 卡片与容器 | 卡片堆：拖拽甩出翻卡，四种排布（扇形 / 层叠 / 上叠 / 散落）+ 3D 倾斜 + 自动轮播 | `motion` | CSS 文件 | 难 |
 | 35 | `AnimatedIcon` | 操作与反馈 | 300 个 Lottie 微动画图标：悬停 / 点击 / 循环交互自带，支持受控状态与主题色；图标有独立包 `@motion-effects/icons`（仅依赖 Vue，可单独安装） | 无（图标数据 MIT） | CSS 文件 | 中 |
+| 36 | `ReadingMorphCard` | 卡片与容器 | 阅读 Morph 卡片：暗面绘画卡在悬停 / 聚焦 / 点击时 morph 成亮面，画框内嵌场景轮播、标题位移、双色墨迹裁剪 | 无 | CSS 文件 | 难 |
 | 34 | `GhostFibers` | 氛围与装饰 | WebGL2 幽灵光纤：发光纤维飘带，鼠标聚焦 / 点击脉冲 + 景深 + 辉光 | 无 | CSS 文件 | 难 |
 
 ## Vue 实装进度（0.1）
@@ -110,10 +111,11 @@
 | `CircularGallery` | `../../packages/vue/src/components/CircularGallery.vue` | `../../packages/vue/tests/circular-gallery.spec.ts` |
 | `Stack` | `../../packages/vue/src/components/Stack.vue` | `../../packages/vue/tests/stack.spec.ts` |
 | `GhostFibers` | `../../packages/vue/src/components/GhostFibers.vue` | `../../packages/vue/tests/ghost-fibers.spec.ts` |
+| `ReadingMorphCard` | `../../packages/vue/src/components/ReadingMorphCard.vue` | `../../packages/vue/tests/reading-morph-card.spec.ts` |
 
-全部 35 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
+全部 36 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
 
-后二十八个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`、`GhostFibers`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
+后二十九个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`、`GhostFibers`、`ReadingMorphCard`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
 
 > Vue 实装自带 CSS，不依赖 Tailwind；需要安装的依赖见下面「依赖安装」。
 
@@ -445,3 +447,12 @@ React 项目对应：`motion` + `@hugeicons/react`；`glassy-dashboard` 另需 `
 - **关键 API**：`glowColor`（`#8b5cf6`）、`lineColor`、`secondaryColor`、`gradient`（`depth` / `along` / `across`）、`layers`（3）、`waves`（1）、`twist`（1.2）、`threads`（72）、`volume`（0.7）、`spread`（1）、`scale`（1）、`rotation`（18）、`perspective`（0.65）、`density`（1）、`thickness`（1）、`fiberStyle`（`dots` / `dashes` / `lines`）、`tips`（0）、`foldGlow`（1）、`speed`（0.5）、`flow`（0.4）、`rollSpeed`（0.15）、`depthOfField`（0.85）、`focusDepth`（0）、`particles`（0.5）、`sparkle`（0.5）、`glow`（0.8）、`brightness`（1）、`vignette`（0.3）、`grain`（0.06）、`mouseInteraction`（true）、`hoverEffect`（`focus` / `part` / `none`）、`mouseStrength`（1）、`pulseOnClick`（true）、`intro`（true）、`lightMode`（false）、`paused`（false）、`dpr`、`className`。Vue 没有 `className` prop（`class` / `style` 自动透传），其余同名。
 - **移植要点**：整段 WebGL2 渲染逐字保留——飘带几何在顶点着色器里算（`centerLocal` / `twistAt` / `ribbonPoint`），每根纤维用 4 顶点条带画成点 / 短划 / 连续线，景深用圆圈弥散（CoC）近似；亮部经 5 级降采样 bloom 链后再与场景合成，`lightMode` 改走墨迹通道。鼠标命中靠对每条飘带采样 97 个点求最近点，命中后按 `hoverEffect` 决定是把焦平面拉过去（`focus`）还是把纤维拨开（`part`）。Vue 把常量 / 着色器 / 矩阵工具拆到 `ghostFibersCore.ts`，生命周期在 `useGhostFibers.ts`：`onMounted` 建 WebGL2 上下文与 program，逐帧状态是普通对象不进响应式，`getSettings()` 取值器保证 props 改动即时生效。
 - **注意**：需要 WebGL2（拿不到时根节点 `data-status="error"`，不白屏）。渲染分辨率封顶 2400px，弱机建议把 `dpr` 降到 1。`threads` × `density` 决定实例数（默认 72×260×3 约 5.6 万个点），调高前先看帧率。`prefers-reduced-motion` 下不播入场、也不跟随鼠标。父容器必须有明确高度。
+
+## 36. ReadingMorphCard · 阅读 Morph 卡片
+
+- **源码**：`ReadingMorphCard.tsx`（TypeScript 变体，自包含内联 CSS 与弹簧逻辑）；**演示**：`reading-morph-card.html`
+- **Vue 实装**：`../../packages/vue/src/components/ReadingMorphCard.vue`（已测试；弹簧 / 几何 / 裁剪纯函数在 `../../packages/vue/src/composables/useReadingMorphCard.ts`）
+- **适用**：阅读类 App 的「继续阅读」卡片 / 书籍展示；需要"一张卡从暗面绘画 morph 成亮面阅读视图"的转场。
+- **关键 API**：`title`（`Cinderwake`）、`author`、`synopsis`、`stats`（`ReadingStat[]`，`restOnly` 只在暗面）、`scenes`（`ReadingScene[]`，首张封面）、`resumeLabel`、`open`（Vue 用 `v-model:open` 受控）、`width`（`460px`）、`height`（`544px`）、`fontHref`（Google Fonts 地址，`null` 自带字体）。Vue 没有 `className` prop（`class` / `style` 自动透传）；`onResume` 换成 `resume` 事件；暴露 `go` / `goTo` 控制轮播。
+- **移植要点**：弹簧临界阻尼、双 ghost 布局测量、双色墨迹裁剪逐字保留——两套 face 在流内真实布局后被测量，所有 live 层由一个弹簧值驱动到两个盒子之间，帧宽高与标题字号都真实变化（不靠 transform 缩放），文字带亮 / 暗双份墨迹按画框底边裁剪，保证中途不灰、不丢对比度。Vue 把纯函数（弹簧 / 缓动 / 几何 / 裁剪 / 环形偏移）单独导出便于单测，逐帧状态是普通对象不进响应式，`getSettings()` 取值器保证 props 改动即时生效。
+- **注意**：场景图默认 Unsplash（需联网），`fontHref` 走外链、可传 `null`；`prefers-reduced-motion` 下两面直接切换不做 morph；只编辑 `ty:4` 之外的限制不适用（本组件不用 Lottie）。

@@ -1,15 +1,15 @@
 ---
 name: motion-effects
-description: Use when 在 Vue 3（或 React）项目中需要接入高级交互动效/视觉组件——玻璃拟态、3D 卡片、滑动操作、滚动视频、WebGL 光标、胶囊导航、分步引导、终端回放、手写签名、辉光数据卡片等——包括直接安装已发布的 `@motion-effects/vue` npm 包，或从内置 35 个特效中选型、移植、降级、验收时
+description: Use when 在 Vue 3（或 React）项目中需要接入高级交互动效/视觉组件——玻璃拟态、3D 卡片、滑动操作、滚动视频、WebGL 光标、胶囊导航、分步引导、终端回放、手写签名、辉光数据卡片等——包括直接安装已发布的 `@motion-effects/vue` npm 包，或从内置 36 个特效中选型、移植、降级、验收时
 ---
 
 # Motion Effects · 特效接入
 
 ## 核心原则
 
-本技能自带 **35 个高保真特效**的 React 源码 + 可独立运行的 HTML 演示。接入时**从既有源码/演示出发做保真移植**，禁止从零重画视觉效果，禁止改弹簧刚度、shader、折叠角度等观感常量。
+本技能自带 **36 个高保真特效**的 React 源码 + 可独立运行的 HTML 演示。接入时**从既有源码/演示出发做保真移植**，禁止从零重画视觉效果，禁止改弹簧刚度、shader、折叠角度等观感常量。
 
-**Vue 3 优先，且先装包**：35 个特效已发布为 `@motion-effects/vue`（npm，ESM + 类型声明，需 Vue ≥ 3.5）。目标项目是 Vue 3 / Nuxt 时**默认 `pnpm add @motion-effects/vue` 直接用**，只有在下面三种情况才把源码复制进项目：
+**Vue 3 优先，且先装包**：36 个特效已发布为 `@motion-effects/vue`（npm，ESM + 类型声明，需 Vue ≥ 3.5）。目标项目是 Vue 3 / Nuxt 时**默认 `pnpm add @motion-effects/vue` 直接用**，只有在下面三种情况才把源码复制进项目：
 
 1. 项目加不了依赖（内网、无包管理、必须 vendor）；
 2. 要改组件内部实现；
@@ -21,22 +21,22 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 
 | 路径 | 内容 |
 |---|---|
-| `references/catalog.md` | 35 个特效的适用场景、依赖、Vue 难度、关键 API、移植要点 |
+| `references/catalog.md` | 36 个特效的适用场景、依赖、Vue 难度、关键 API、移植要点 |
 | `references/vue-porting.md` | React → Vue 3 完整映射、SFC 骨架、WebGL/three 生命周期、常见坑 |
 | `references/production-checklist.md` | 性能、无障碍、SSR、降级、隐私、交付验收清单 |
 | `assets/react/components/ui/` | React 源码（JSX/TSX；部分带同名 CSS，少数用 Tailwind/内联样式）——移植的**唯一真源** |
-| npm 包 `@motion-effects/vue` | **Vue 3 默认接入方式**：35 个已移植组件（含 Vitest）、`/icons`、`/lottie`、`/components/*` 子路径与 `style.css`；安装、可选 peer、子路径用法见 `../../packages/vue/README.md` |
+| npm 包 `@motion-effects/vue` | **Vue 3 默认接入方式**：36 个已移植组件（含 Vitest）、`/icons`、`/lottie`、`/components/*` 子路径与 `style.css`；安装、可选 peer、子路径用法见 `../../packages/vue/README.md` |
 | npm 包 `@motion-effects/icons` | **图标独立包**：300 个 Lottie 微动画图标 + `AnimatedIcon` + Lottie 播放器，仅依赖 Vue、按需加载，可单独安装；见 `../../packages/icons/README.md` |
 | `../../packages/vue/src/` | 同一批组件的源码（`src/components/*.vue` + `composables/` + 同名 `.css`）：**仅在复制/改造时**读它 |
 | `assets/react/lib/utils.ts` | `cn()` 工具（仅 logo reveal 需要） |
-| `assets/demos/*.html` | 35 个独立演示（vanilla），用于对照与原型 |
+| `assets/demos/*.html` | 36 个独立演示（vanilla），用于对照与原型 |
 | `assets/gallery.html` | 可运行的特效 gallery（筛选/搜索/iframe 预览/API 速查） |
 
 ## 工作流
 
 1. **选型**：先读 `references/catalog.md` 的「场景速查」与总表，按场景、依赖、Vue 难度选 **1–2 个**特效；不要为了丰富而堆特效。
 2. **定轨道（按目标项目选一条，不要混着来）**：
-   - **Vue 3 / Nuxt（默认）**：`pnpm add @motion-effects/vue` → `import '@motion-effects/vue/style.css'` 引一次样式 → 从根入口具名引入，或按组件子路径 `@motion-effects/vue/components/<Name>` 按需引入。组件用到的 `three` / `gsap` / 字体是可选 peer，用到再装（见 `../../packages/vue/README.md`）；35 个可用组件见 `references/catalog.md`。
+   - **Vue 3 / Nuxt（默认）**：`pnpm add @motion-effects/vue` → `import '@motion-effects/vue/style.css'` 引一次样式 → 从根入口具名引入，或按组件子路径 `@motion-effects/vue/components/<Name>` 按需引入。组件用到的 `three` / `gsap` / 字体是可选 peer，用到再装（见 `../../packages/vue/README.md`）；36 个可用组件见 `references/catalog.md`。
    - **Vue 3，但要改组件内部或项目加不了依赖**：复制 `../../packages/vue/src/` 下该组件、它引用的 composable 与同名 `.css`，依赖清单见 `references/vue-porting.md` §1。
    - **catalog 里尚未移植的特效**：按 `references/vue-porting.md` 从 React 源码移植。
    - **React 项目**：直接拷 `assets/react/components/ui/` 对应文件。
@@ -62,6 +62,7 @@ description: Use when 在 Vue 3（或 React）项目中需要接入高级交互�
 | 应用 Dock | `Dock` | `PillNav` |
 | 液态导航 | `GooeyNav` | `PillNav`、`liquid-glass-navbar` |
 | 氛围装饰 | `GhostCursor`、`PaperCrumple`、`GridMotion`、`GhostFibers` |
+| 卡片与容器 | `ReadingMorphCard`、`FlipCard`、`TiltedCard`、`GlassFolder` |
 | 内容演示 | `terminal-replay`、`signature` |
 | 分步引导 / 引导流程 | `Stepper` | — |
 | 点击反馈 / 火花 | `ClickSpark` | — |
