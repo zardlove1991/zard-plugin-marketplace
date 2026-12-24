@@ -63,13 +63,25 @@ jobs:
         working-directory: java-launcher
         run: pnpm tauri build ${{ matrix.args }}
 
+      # GitHub Release 会把非 ASCII 文件名替换成下划线（启停台_0.1.0_x64-setup.exe -> _0.1.0_x64-setup.exe），
+      # 这里先统一改成 ASCII 文件名再上传产物。安装包内部的显示名称仍是「启停台」。
+      - name: Normalize installer file names (ASCII)
+        shell: bash
+        working-directory: java-launcher
+        run: |
+          mkdir -p dist-artifacts
+          find src-tauri/target -type f \( -path '*/bundle/dmg/*.dmg' -o -path '*/bundle/nsis/*.exe' -o -path '*/bundle/msi/*.msi' \) -print0 |
+            while IFS= read -r -d '' f; do
+              base="$(basename "$f")"
+              ascii="${base//启停台/qitingtai}"
+              cp "$f" "dist-artifacts/$ascii"
+            done
+          ls -la dist-artifacts
+
       - uses: actions/upload-artifact@v4
         with:
           name: qitingtai-${{ matrix.name }}
-          path: |
-            java-launcher/src-tauri/target/**/bundle/dmg/*.dmg
-            java-launcher/src-tauri/target/**/bundle/nsis/*.exe
-            java-launcher/src-tauri/target/**/bundle/msi/*.msi
+          path: java-launcher/dist-artifacts/*
           if-no-files-found: error
 
   release:
