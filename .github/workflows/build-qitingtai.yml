@@ -31,6 +31,9 @@ jobs:
             rust-targets: x86_64-pc-windows-msvc
             args: "--target x86_64-pc-windows-msvc --bundles nsis"
     runs-on: ${{ matrix.os }}
+    # macOS arm64 runner 偶发容量不足会导致该任务失败，单独打包仅为减小体积；
+    # Universal 包已包含 arm64，因此允许此项失败而不阻塞发布。
+    continue-on-error: ${{ matrix.name == 'macos-arm64' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,7 +73,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/qitingtai-v')
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/qitingtai-v')) }}
     needs: build
     runs-on: ubuntu-latest
     steps:
