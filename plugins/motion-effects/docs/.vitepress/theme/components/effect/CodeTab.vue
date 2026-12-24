@@ -5,6 +5,7 @@ import MeIcon from '../MeIcon.vue'
 import { REPO } from '../../../data/nav.mjs'
 import { useCopy, useUsage, type PropDef } from '../../composables/useUsage'
 import { useValues } from '../../composables/useValues'
+import { buildAiPrompt, resolveVueSourcePath } from '../../composables/aiPrompt'
 
 interface Effect {
   id: string
@@ -85,7 +86,12 @@ const usageText = computed(() => (usage ? usage.text.value : ''))
 /* ---------- 源码链接 ---------- */
 
 const PLUGIN = `${REPO}/blob/main/plugins/motion-effects`
-const sourcePath = props.schema?.sourcePath ?? `packages/vue/src/components/${props.schema?.component}.vue`
+const sourcePath = resolveVueSourcePath(
+  props.effect.id,
+  props.effect.name,
+  props.schema?.sourcePath,
+  props.schema?.component
+)
 const vueSource = props.schema ? `${PLUGIN}/${sourcePath}` : null
 const links = [
   vueSource && { href: vueSource, label: 'Vue 组件源码', meta: sourcePath.split('/').pop() ?? sourcePath, external: true },
@@ -94,34 +100,29 @@ const links = [
   { href: `${PLUGIN}/skills/motion-effects/references/catalog.md`, label: '选型与移植要点', meta: 'catalog.md', external: true }
 ].filter(Boolean) as { href: string; label: string; meta: string; external: boolean }[]
 
-/* ---------- 给 AI 的一键提示词：路径 + 安装 + 用法 + 注意 ---------- */
+/* ---------- 给 AI 的一键提示词 ---------- */
 
 const promptText = computed(() => {
   const e = props.effect
   const deps = props.schema?.deps ?? []
-  const extraDeps = deps.filter(dep => PKG_NAME.test(dep) && dep !== packageName.value)
-  const api = usageText.value ||
-    (e.props.length ? `关键 API（React 原件入参）：${e.props.join(' / ')}` : '关键 API：无 props（class / style 自动透传）')
-  return [
-    `接入 motion-effects 的 ${e.name}${e.zh ? ` · ${e.zh}` : ''} 特效。`,
-    e.desc ? `场景：${e.cat ? `${e.cat} — ` : ''}${e.desc}` : '',
-    `依赖：${deps.length ? deps.join('、') : '无'}；Vue 移植难度：${e.vue ?? '未知'}${e.vueReady ? '（已有 Vue 3 实装）' : ''}。`,
-    '',
-    `优先用发布包：pnpm add ${packageName.value}`,
-    `并引一次样式：import '${styleImport.value}'`,
-    ...(extraDeps.length ? [`按需再装依赖：pnpm add ${extraDeps.join(' ')}`] : []),
-    '',
-    '仓库内真源（相对 plugins/motion-effects/）：',
-    `- Vue 组件：${sourcePath}`,
-    `- React 原件：skills/motion-effects/assets/${e.source}`,
-    `- vanilla 演示：skills/motion-effects/assets/demos/${e.demo}`,
-    '- 选型与移植要点：skills/motion-effects/references/catalog.md（搜组件名）',
-    '- 包内说明与差异：packages/vue/README.md（搜组件名）',
-    '',
-    api,
-    '',
-    `注意：${e.note}`
-  ].filter(line => line !== '').join('\n')
+  return buildAiPrompt({
+    name: e.name,
+    zh: e.zh,
+    cat: e.cat,
+    desc: e.desc,
+    vue: e.vue,
+    vueReady: e.vueReady,
+    props: e.props,
+    note: e.note,
+    source: e.source,
+    demo: e.demo,
+    sourcePath,
+    packageName: packageName.value,
+    styleImport: styleImport.value,
+    deps,
+    extraDeps: deps.filter(dep => PKG_NAME.test(dep) && dep !== packageName.value),
+    usage: usageText.value
+  })
 })
 
 </script>
