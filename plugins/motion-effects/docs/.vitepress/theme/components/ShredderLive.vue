@@ -95,7 +95,10 @@ body,
   padding: 0;
   min-height: 100%;
 }
+</style>
 
+<!-- 这里用 .sh- 前缀，作用域必须收紧，否则会污染 StoneHouseScrollHero 等同样用 sh- 前缀的组件 -->
+<style scoped>
 .sh-standalone {
   min-block-size: 100svh;
   padding: 36px 28px 56px;
