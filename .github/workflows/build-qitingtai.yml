@@ -1,0 +1,80 @@
+name: Build 启停台
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos-arm64
+            rust-targets: aarch64-apple-darwin
+            args: ""
+          - os: macos-latest
+            name: macos-universal
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: "--target universal-apple-darwin"
+          - os: windows-latest
+            name: windows-x64
+            rust-targets: x86_64-pc-windows-msvc
+            args: "--target x86_64-pc-windows-msvc"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: java-launcher/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: java-launcher/src-tauri -> target
+
+      - name: Install frontend dependencies
+        working-directory: java-launcher
+        run: pnpm install --frozen-lockfile
+
+      - name: Build app
+        working-directory: java-launcher
+        run: pnpm tauri build ${{ matrix.args }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qitingtai-${{ matrix.name }}
+          path: |
+            java-launcher/src-tauri/target/**/bundle/dmg/*.dmg
+            java-launcher/src-tauri/target/**/bundle/nsis/*.exe
+            java-launcher/src-tauri/target/**/bundle/msi/*.msi
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**
