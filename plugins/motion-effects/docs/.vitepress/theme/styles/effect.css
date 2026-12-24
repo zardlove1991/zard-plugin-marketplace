@@ -330,6 +330,29 @@
   color: var(--me-text-1);
 }
 
+.fx-copy-prompt {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid var(--me-lime-line);
+  border-radius: var(--me-r-pill);
+  background: transparent;
+  color: var(--me-lime);
+  font-family: var(--me-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fx-copy-prompt:hover {
+  background: var(--me-ghost-hover);
+  color: var(--me-lime-hi);
+}
+
 .fx-reset {
   height: 28px;
   padding: 0 11px;

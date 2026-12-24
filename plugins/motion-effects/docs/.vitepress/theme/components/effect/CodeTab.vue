@@ -9,6 +9,11 @@ import { useValues } from '../../composables/useValues'
 interface Effect {
   id: string
   name: string
+  zh?: string
+  cat?: string
+  desc?: string
+  vue?: string
+  vueReady?: boolean
   demo: string
   source: string
   props: string[]
@@ -88,6 +93,36 @@ const links = [
   { href: withBase(`/demos/${props.effect.demo}`), label: 'vanilla 演示', meta: `demos/${props.effect.demo}`, external: false },
   { href: `${PLUGIN}/skills/motion-effects/references/catalog.md`, label: '选型与移植要点', meta: 'catalog.md', external: true }
 ].filter(Boolean) as { href: string; label: string; meta: string; external: boolean }[]
+
+/* ---------- 给 AI 的一键提示词：路径 + 安装 + 用法 + 注意 ---------- */
+
+const promptText = computed(() => {
+  const e = props.effect
+  const deps = props.schema?.deps ?? []
+  const extraDeps = deps.filter(dep => PKG_NAME.test(dep) && dep !== packageName.value)
+  const api = usageText.value ||
+    (e.props.length ? `关键 API（React 原件入参）：${e.props.join(' / ')}` : '关键 API：无 props（class / style 自动透传）')
+  return [
+    `接入 motion-effects 的 ${e.name}${e.zh ? ` · ${e.zh}` : ''} 特效。`,
+    e.desc ? `场景：${e.cat ? `${e.cat} — ` : ''}${e.desc}` : '',
+    `依赖：${deps.length ? deps.join('、') : '无'}；Vue 移植难度：${e.vue ?? '未知'}${e.vueReady ? '（已有 Vue 3 实装）' : ''}。`,
+    '',
+    `优先用发布包：pnpm add ${packageName.value}`,
+    `并引一次样式：import '${styleImport.value}'`,
+    ...(extraDeps.length ? [`按需再装依赖：pnpm add ${extraDeps.join(' ')}`] : []),
+    '',
+    '仓库内真源（相对 plugins/motion-effects/）：',
+    `- Vue 组件：${sourcePath}`,
+    `- React 原件：skills/motion-effects/assets/${e.source}`,
+    `- vanilla 演示：skills/motion-effects/assets/demos/${e.demo}`,
+    '- 选型与移植要点：skills/motion-effects/references/catalog.md（搜组件名）',
+    '- 包内说明与差异：packages/vue/README.md（搜组件名）',
+    '',
+    api,
+    '',
+    `注意：${e.note}`
+  ].filter(line => line !== '').join('\n')
+})
 
 </script>
 
@@ -190,6 +225,15 @@ const links = [
     <section class="fx-panel">
       <header class="fx-panel__head">
         <h2 class="fx-panel__title">源码与演示</h2>
+        <button
+          class="fx-copy-prompt"
+          type="button"
+          :aria-label="copied === 'prompt' ? '已复制提示词' : '复制给 AI 的提示词'"
+          @click="copy(promptText, 'prompt')"
+        >
+          <MeIcon :name="copied === 'prompt' ? 'check' : 'copy'" :size="14" />
+          {{ copied === 'prompt' ? '已复制' : '复制提示词' }}
+        </button>
       </header>
       <div class="fx-links">
         <a
