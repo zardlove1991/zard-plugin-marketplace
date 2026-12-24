@@ -9,6 +9,9 @@ on:
 permissions:
   contents: write
 
+env:
+  RUST_BACKTRACE: 1
+
 jobs:
   build:
     strategy:
@@ -26,7 +29,7 @@ jobs:
           - os: windows-latest
             name: windows-x64
             rust-targets: x86_64-pc-windows-msvc
-            args: "--target x86_64-pc-windows-msvc"
+            args: "--target x86_64-pc-windows-msvc --bundles nsis"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
