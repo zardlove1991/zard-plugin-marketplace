@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>StoneHouseScrollHero · 海上石屋滚动胶片 Hero</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&display=swap" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #11100d; color: #f5efe6; font-family: "Albert Sans", system-ui, sans-serif; }
+  .stone-house { --sh-ink: #1d1a16; --sh-bright: #f5efe6; --sh-base: #11100d; --sh-edge: clamp(20px, 3.4vw, 64px); position: relative; }
+  .sh-segment { position: relative; height: 780svh; }
+  .sh-frame { position: sticky; top: 0; height: 100svh; overflow: hidden; background: var(--sh-base); }
+  .sh-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 56% 46%; }
+  .sh-exposure { position: absolute; inset: 0; background: #0c0b09; opacity: 0; pointer-events: none; }
+  .sh-handover {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 42%; opacity: 0; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(17,16,13,0), rgba(17,16,13,.52) 60%, rgb(17,16,13) 100%);
+  }
+  .sh-part { position: absolute; z-index: 2; pointer-events: none; transition: opacity .2s linear; }
+  .sh-small { display: block; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+  .sh-small b { font-weight: 600; }
+  .sh-z { display: block; overflow: clip; padding: .12em .14em .22em; margin: -.12em -.14em -.22em; }
+  .sh-zi { display: block; }
+  .sh-brand { left: var(--sh-edge); top: clamp(20px, 3.4svh, 38px); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; }
+  .sh-sound {
+    position: absolute; z-index: 3; top: clamp(20px, 3.4svh, 38px); right: var(--sh-edge);
+    border: 0; background: none; color: var(--sh-ink); font: inherit; font-size: 11px; letter-spacing: .18em;
+    text-transform: uppercase; cursor: pointer; opacity: .82;
+  }
+  .sh-one { left: var(--sh-edge); bottom: 11svh; max-width: 70vw; }
+  .sh-one p { margin: 0; font-size: clamp(38px, 4.1vw, 80px); font-weight: 400; line-height: 1.06; letter-spacing: -.028em; }
+  .sh-material { left: 60%; top: 22%; max-width: 36vw; opacity: 0; }
+  .sh-sentence { margin: 14px 0 0; font-size: clamp(24px, 2.2vw, 42px); line-height: 1.22; }
+  .sh-row { display: flex; gap: clamp(24px, 5vw, 96px); left: var(--sh-edge); top: 20%; opacity: 0; }
+  .sh-word { display: flex; flex-direction: column; gap: 10px; }
+  .sh-word strong { font-size: clamp(38px, 3.6vw, 96px); font-weight: 360; letter-spacing: .05em; text-transform: uppercase; }
+  .sh-light { color: var(--sh-bright); }
+  .sh-ink { color: var(--sh-ink); }
+  .sh-end { right: var(--sh-edge); bottom: 10svh; max-width: 44vw; text-align: right; opacity: 0; }
+  .sh-serif { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; }
+  .sh-end p { margin: 12px 0 0; font-size: clamp(52px, 6vw, 112px); line-height: 1; }
+  .sh-after { padding: 160px var(--sh-edge) 200px; max-width: 1320px; margin: 0 auto; }
+  .sh-after h2 { font-size: clamp(34px, 3.7vw, 68px); font-weight: 380; line-height: 1.1; letter-spacing: -.028em; margin: 16px 0 0; }
+  .sh-after .sh-lead { max-width: 36ch; color: rgba(245,239,230,.56); font-size: 16px; line-height: 1.65; }
+  .sh-data { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px; margin-top: 110px; }
+  .sh-data dt { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: rgba(245,239,230,.4); }
+  .sh-data dd { margin: 10px 0 0; color: rgba(245,239,230,.76); line-height: 1.45; }
+  @media (max-width: 767px) {
+    .sh-segment { height: 620svh; }
+    .sh-one, .sh-end { left: 20px; right: 20px; max-width: none; text-align: left; }
+    .sh-part.sh-ink { color: var(--sh-bright); }
+    .sh-material, .sh-row { display: none; }
+    .sh-data { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<section class="stone-house" aria-label="Stone House">
+  <div class="sh-segment" id="segment">
+    <div class="sh-frame" id="frame">
+      <video id="film" class="sh-film" preload="auto" muted playsinline disablepictureinpicture
+        poster="https://cdn.21st.dev/assets/mirror/95/95c4186c76ab5d51e83e0c8ba312f095ef5d0e01e452a775752bd717fe8a4108.webp">
+        <source src="https://cdn.21st.dev/assets/mirror/01/017004afe0dc52afeb6159a3010f446361e896494c8637257e4e0d91092914ac.mp4" type='video/mp4; codecs="avc1.640032"' />
+        <source src="https://cdn.21st.dev/assets/mirror/4c/4c594a34f2035ac399de31da4c17607a0f8a8600cad555451525ded5bb3f8a5c.webm" type="video/webm" />
+      </video>
+      <div class="sh-exposure" id="exposure"></div>
+      <div class="sh-handover" id="handover"></div>
+
+      <span class="sh-brand sh-ink">Stone House</span>
+      <button type="button" class="sh-sound" id="sound" aria-pressed="false">Sound off</button>
+      <div class="sh-part sh-one sh-light" id="one">
+        <p><span class="sh-z"><span class="sh-zi">Built from</span></span><span class="sh-z"><span class="sh-zi">the ground itself.</span></span></p>
+      </div>
+      <div class="sh-part sh-material sh-light" id="material">
+        <span class="sh-small"><b>01</b> / Material</span>
+        <p class="sh-sentence">One material.<br />A hundred ways to hold light.</p>
+      </div>
+      <div class="sh-part sh-row sh-ink" id="words">
+        <div class="sh-word"><strong>Stone</strong><span class="sh-small">Mass</span></div>
+        <div class="sh-word"><strong>Shadow</strong><span class="sh-small">Filter</span></div>
+        <div class="sh-word"><strong>Air</strong><span class="sh-small">Void</span></div>
+      </div>
+      <div class="sh-part sh-end sh-light" id="end">
+        <span class="sh-small">Morne Clair · West Indies</span>
+        <p class="sh-serif">Made for<br />the heat.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sh-after">
+    <span class="sh-small" style="color:rgba(245,239,230,.42)">The house</span>
+    <h2>A house shaped<br />by what was already here.</h2>
+    <p class="sh-lead">Stone from the ridge, a roof deep enough to hold the shade, and glass that slides away for the air off the sea.</p>
+    <dl class="sh-data">
+      <div><dt>Place</dt><dd>Morne Clair, on the leeward coast</dd></div>
+      <div><dt>Material</dt><dd>Local stone, dark timber, glass</dd></div>
+      <div><dt>Climate</dt><dd>Shade from the roof, air through the glass</dd></div>
+      <div><dt>Orientation</dt><dd>West, towards the peaks at sunset</dd></div>
+    </dl>
+  </div>
+</section>
+
+<script>
+(() => {
+  const segment = document.getElementById('segment')
+  const frame = document.getElementById('frame')
+  const film = document.getElementById('film')
+  const exposure = document.getElementById('exposure')
+  const handover = document.getElementById('handover')
+  const soundBtn = document.getElementById('sound')
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+  const gentle = t => t * t * (3 - 2 * t)
+  const fade = (el, enter, exit, p) => {
+    el.style.opacity = (gentle(clamp((p - enter[0]) / (enter[1] - enter[0]))) *
+      (1 - (exit ? gentle(clamp((p - exit[0]) / (exit[1] - exit[0]))) : 0))).toFixed(3)
+  }
+  // 停帧略早于视频末尾，避免 ended 把画面跳回第一帧；两段加密镜头让慢区可逐帧读取
+  const DENSITY = [[138, 162, 3], [256, 275, 4]]
+  const HALT = 19.85
+  const fileImage = t => {
+    const image = t * 24
+    return image + DENSITY.reduce((n, [a, b, f]) => n + Math.min(Math.max(image - a, 0), b - a) * (f - 1), 0)
+  }
+  const HALT_FILE = fileImage(HALT) / 24
+  const TRAVEL = [[0,0],[0.04,0.35],[0.16,2.5],[0.25,5.7],[0.3,6.25],[0.35,6.9],[0.48,10.9],[0.555,11.2],[0.625,11.45],[0.66,11.85],[0.71,14.2],[0.77,16.1],[0.82,16.9],[0.86,17.6],[0.93,18.75],[0.96,HALT],[1,HALT]]
+  const filmTime = p => {
+    let i = 0
+    while (i < TRAVEL.length - 2 && p > TRAVEL[i + 1][0]) i += 1
+    const [x0, y0] = TRAVEL[i], [x1, y1] = TRAVEL[i + 1]
+    return y0 + (y1 - y0) * clamp((p - x0) / (x1 - x0))
+  }
+  const beat = (p, a, b, c, d) => gentle(clamp((p - a) / (b - a))) * (1 - gentle(clamp((p - c) / (d - c))))
+  let audio = null, on = false
+  soundBtn.addEventListener('click', () => {
+    on = !on
+    soundBtn.setAttribute('aria-pressed', String(on))
+    soundBtn.textContent = on ? 'Sound on' : 'Sound off'
+    soundBtn.style.color = on ? 'var(--sh-bright)' : 'var(--sh-ink)'
+    if (on && !audio) {
+      audio = new Audio('https://cdn.21st.dev/assets/mirror/90/90742736a1d3cd3ae77a81769743c5b862bad466d4ec0d5b93382c9bffbccc8c.mp3')
+      audio.loop = true
+      audio.volume = 0.35
+    }
+    if (audio) on ? audio.play().catch(() => {}) : audio.pause()
+  })
+  const tick = () => {
+    const high = frame.clientHeight || window.innerHeight
+    const r = segment.getBoundingClientRect()
+    const range = Math.max(1, r.height - high)
+    const travel = -r.top
+    const p = clamp(travel / range)
+    const time = Math.min(filmTime(p), HALT)
+    const target = Math.min((Math.floor(fileImage(time)) + 0.5) / 24, HALT_FILE)
+    if (film.readyState >= 1 && !film.seeking && Math.abs(film.currentTime - target) > 0.04) film.currentTime = target
+    const halt = gentle(clamp((p - 0.96) / 0.04))
+    film.style.transform = `translate3d(0, ${(-4 * halt).toFixed(2)}px, 0) scale(${(1 + 0.02 * halt).toFixed(4)})`
+    exposure.style.opacity = (p > 0.34 && p < 0.69 ? 0.1 : p > 0.79 && p < 0.86 ? 0.22 : 0.08).toFixed(3)
+    handover.style.opacity = gentle(clamp((travel - (range - high * 0.6)) / (high * 0.6))).toFixed(3)
+    fade(document.getElementById('one'), [0.03, 0.06], [0.125, 0.17], p)
+    fade(document.getElementById('material'), [0.255, 0.275], [0.32, 0.35], p)
+    fade(document.getElementById('words'), [0.49, 0.51], [0.628, 0.66], p)
+    fade(document.getElementById('end'), [0.862, 0.935], null, p)
+    soundBtn.style.visibility = on || p > 0.175 ? 'visible' : 'hidden'
+    requestAnimationFrame(tick)
+  }
+  // 预热解码器：移动端不预载视频，play()+pause() 才能显示 seek 的帧
+  film.play().then(() => film.pause()).catch(() => {})
+  requestAnimationFrame(tick)
+})()
+</script>
+</body>
+</html>

@@ -39,4 +39,9 @@ export const PREVIEWS = {
   'animated-icon': { webm: '/previews/animated-icon.webm', mp4: '/previews/animated-icon.mp4', poster: '/previews/animated-icon.webp' },
   'ghost-fibers': { webm: '/previews/ghost-fibers.webm', mp4: '/previews/ghost-fibers.mp4', poster: '/previews/ghost-fibers.webp' },
   'reading-morph-card': { webm: '/previews/reading-morph-card.webm', mp4: '/previews/reading-morph-card.mp4', poster: '/previews/reading-morph-card.webp' },
+  'stone-house-scroll-hero': {
+    webm: 'https://cdn.21st.dev/assets/mirror/4c/4c594a34f2035ac399de31da4c17607a0f8a8600cad555451525ded5bb3f8a5c.webm',
+    mp4: 'https://cdn.21st.dev/assets/mirror/01/017004afe0dc52afeb6159a3010f446361e896494c8637257e4e0d91092914ac.mp4',
+    poster: 'https://cdn.21st.dev/assets/mirror/5e/5e3468966ae011262943ae095525fd2c599d358d364644081cba993be3f6aaf1.webp'
+  },
 }

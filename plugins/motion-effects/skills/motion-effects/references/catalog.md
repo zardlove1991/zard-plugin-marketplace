@@ -1,7 +1,7 @@
-# 特效目录（36 个）
+# 特效目录（37 个）
 
 > 路径均相对 `skills/motion-effects/`。
-> **全部 36 个都已移植成 Vue 3 组件并发布为 `@motion-effects/vue`**：Vue 3 / Nuxt 项目 `pnpm add @motion-effects/vue` 后，按所用组件装对应可选 peer（`motion-v` / 图标库 / `three` / `gsap` / 字体均不随包安装，矩阵见 `../../packages/vue/README.md`），推荐子路径默认导入；不要复制源码（例外条件见 `SKILL.md` 核心原则）。下表里的 Vue 难度只在**改组件内部 / 移植新特效**时才需要关心。
+> **全部 37 个都已移植成 Vue 3 组件并发布为 `@motion-effects/vue`**：Vue 3 / Nuxt 项目 `pnpm add @motion-effects/vue` 后，按所用组件装对应可选 peer（`motion-v` / 图标库 / `three` / `gsap` / 字体均不随包安装，矩阵见 `../../packages/vue/README.md`），推荐子路径默认导入；不要复制源码（例外条件见 `SKILL.md` 核心原则）。下表里的 Vue 难度只在**改组件内部 / 移植新特效**时才需要关心。
 > **Vue 难度**：`易` ≈ 1–2 小时直译；`中` ≈ 半天，需处理 ref / 生命周期 / motion-v；`难` ≈ 1–2 天，含 WebGL / three.js / canvas 大组件。
 > **源文件**默认指 `assets/react/components/ui/`，演示指 `assets/demos/`。
 
@@ -9,7 +9,7 @@
 
 | 你想要 | 首选 | 备选 |
 |---|---|---|
-| 营销页首屏 / 滚动叙事 | `scroll-locked-video-hero` | `liquid-glass-logo-reveal`、`GridMotion` |
+| 营销页首屏 / 滚动叙事 | `scroll-locked-video-hero`、`stone-house-scroll-hero` | `liquid-glass-logo-reveal`、`GridMotion` |
 | 移动端列表操作 | `SwipeRow` | `RubberSegment`、`HoldButton` |
 | 数据 / 功能展示 | `MagicBento` | `peak-chart`、`glassy-dashboard`、`AnimatedList`、`TiltedCard` |
 | 玻璃拟态面板 | `GlassSurface` | `glass-folder-cards`、`liquid-glass-navbar`、`glassy-dashboard` |
@@ -70,6 +70,7 @@
 | 35 | `AnimatedIcon` | 操作与反馈 | 301 个 Lottie 微动画图标：悬停 / 点击 / 循环交互自带，支持受控状态与主题色；图标有独立包 `@motion-effects/icons`（仅依赖 Vue，可单独安装）；接入与生成新图标见 `references/icons.md` | 无（图标数据 MIT） | CSS 文件 | 中 |
 | 36 | `ReadingMorphCard` | 卡片与容器 | 阅读 Morph 卡片：暗面绘画卡在悬停 / 聚焦 / 点击时 morph 成亮面，画框内嵌场景轮播、标题位移、双色墨迹裁剪 | 无 | CSS 文件 | 难 |
 | 34 | `GhostFibers` | 氛围与装饰 | WebGL2 幽灵光纤：发光纤维飘带，鼠标聚焦 / 点击脉冲 + 景深 + 辉光 | 无 | CSS 文件 | 难 |
+| 37 | `stone-house-scroll-hero` | 导航与页面 | 滚动位置驱动 20 秒海上石屋逐帧镜头，五轨环境声随镜头混音，末行从泳池边缘升起，后接住处静片舞台 | 无（`framer-motion`、`lucide-react`） | 内联 | 难 |
 
 ## Vue 实装进度（0.1）
 
@@ -112,10 +113,11 @@
 | `Stack` | `../../packages/vue/src/components/Stack.vue` | `../../packages/vue/tests/stack.spec.ts` |
 | `GhostFibers` | `../../packages/vue/src/components/GhostFibers.vue` | `../../packages/vue/tests/ghost-fibers.spec.ts` |
 | `ReadingMorphCard` | `../../packages/vue/src/components/ReadingMorphCard.vue` | `../../packages/vue/tests/reading-morph-card.spec.ts` |
+| `StoneHouseScrollHero` | `../../packages/vue/src/components/StoneHouseScrollHero.vue` | `../../packages/vue/tests/stone-house-scroll-hero.spec.ts` |
 
-全部 36 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
+全部 37 个特效均已有 Vue 3 实装；React 源码与 vanilla 演示保留作对照真源。
 
-后二十九个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`、`GhostFibers`、`ReadingMorphCard`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
+后三十个（`TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard`、`SplashCursor`、`Shredder`、`SpotlightCard`、`LiquidNavbar`、`GlassSurface`、`AnimatedList`、`FlipCard`、`GhostCursor`、`GridMotion`、`RubberSegment`、`TiltedCard`、`Signature`、`PaperCrumple`、`ReflectiveCard`、`PillNav`、`MagicBento`、`GlassFolder`、`GlassIconReveal`、`AIPromptBox`、`Stepper`、`ClickSpark`、`GooeyNav`、`Dock`、`Lanyard`、`CircularGallery`、`Stack`、`GhostFibers`、`ReadingMorphCard`、`StoneHouseScrollHero`）与 React 原件有几处有意的行为差异，见 `../../packages/vue/README.md` 的「与 React 原件的差异」。
 
 > Vue 实装自带 CSS，不依赖 Tailwind；需要安装的依赖见下面「依赖安装」。
 
@@ -456,3 +458,12 @@ React 项目对应：`motion` + `@hugeicons/react`；`glassy-dashboard` 另需 `
 - **关键 API**：`title`（`Cinderwake`）、`author`、`synopsis`、`stats`（`ReadingStat[]`，`restOnly` 只在暗面）、`scenes`（`ReadingScene[]`，首张封面）、`resumeLabel`、`open`（Vue 用 `v-model:open` 受控）、`width`（`460px`）、`height`（`544px`）、`fontHref`（Google Fonts 地址，`null` 自带字体）。Vue 没有 `className` prop（`class` / `style` 自动透传）；`onResume` 换成 `resume` 事件；暴露 `go` / `goTo` 控制轮播。
 - **移植要点**：弹簧临界阻尼、双 ghost 布局测量、双色墨迹裁剪逐字保留——两套 face 在流内真实布局后被测量，所有 live 层由一个弹簧值驱动到两个盒子之间，帧宽高与标题字号都真实变化（不靠 transform 缩放），文字带亮 / 暗双份墨迹按画框底边裁剪，保证中途不灰、不丢对比度。Vue 把纯函数（弹簧 / 缓动 / 几何 / 裁剪 / 环形偏移）单独导出便于单测，逐帧状态是普通对象不进响应式，`getSettings()` 取值器保证 props 改动即时生效。
 - **注意**：场景图默认 Unsplash（需联网），`fontHref` 走外链、可传 `null`；`prefers-reduced-motion` 下两面直接切换不做 morph；只编辑 `ty:4` 之外的限制不适用（本组件不用 Lottie）。
+
+## 37. stone-house-scroll-hero · 海上石屋滚动胶片 Hero
+
+- **源码**：`stone-house-scroll-hero.tsx`（TypeScript，自包含内联 `STILE` 与 Web Audio 五轨混音）；**演示**：`stone-house-scroll-hero.html`
+- **Vue 实装**：`../../packages/vue/src/components/StoneHouseScrollHero.vue`（已测试；纯曲线 / 节拍 / 混音在 `../../packages/vue/src/composables/stoneHouseCore.ts`，DOM 引擎在 `useStoneHouseScrollHero.ts`，样式在同名 `.css`）
+- **适用**：建筑 / 度假地产 / 品牌故事的品牌首屏与滚动叙事；需要"滚动位置就是播放头 + 空间环境声"的沉浸式长卷。
+- **关键 API**：无 props（`class` / `style` 自动透传到根元素），零事件；声音由首屏「Turn the sound on」与右上角开关切换。
+- **移植要点**：单调三次变速曲线（慢区留给阅读、陡区留给移动）、24fps 整帧 seek（两段 3× / 4× 补帧）、泳池远边裁切、玻璃竖梃联动、五轨 Web Audio 随镜头混音与弹簧住处舞台逐值移植；逐帧样式只写变化的属性，不进 Vue 响应式；帧循环统一走 `useRafLoop`，减少动态效果走 `usePrefersReducedMotion`。
+- **注意**：视频 / 静图 / 音频全部来自 21st.dev CDN（需联网）；声音只在用户点击后创建 `AudioContext` 与 `fetch`；组件占 780svh + 住处舞台，需独占滚动容器（文档站放在 iframe 里）；`prefers-reduced-motion` 下显示停帧静图、四张 plain stills，不渲染声音控件。

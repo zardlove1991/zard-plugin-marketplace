@@ -101,6 +101,7 @@ const STAGES = {
 
 /** 会劫持全局输入或需要整屏的组件：放进只渲染它自己的独立页面，再用 iframe 加载 */
 const FRAMED = {
+  'stone-house-scroll-hero': 620,
   'scroll-video-hero': 560,
   'glassy-dashboard': 860,
   'splash-cursor': 620,
@@ -126,6 +127,7 @@ const frameHeight = computed(() =>
 )
 
 const FRAMED_HINT: Record<string, string> = {
+  'stone-house-scroll-hero': '这个组件靠 780svh 的滚动区间逐帧推进镜头，后面还接住处舞台，所以放在 iframe 里独占滚动容器。',
   'scroll-video-hero': '这个组件挂载期间会锁定所在页面的滚动，所以放在 iframe 里。',
   'splash-cursor': '它铺满整个视口跟随光标，为了不遮住文档内容，放在独立页面里。',
   shredder: '它需要一个固定宽度的父容器，放在独立页面里才不会被文档侧栏挤压。',

@@ -1,5 +1,5 @@
 /**
- * 35 个特效的站点数据。
+ * 37 个特效的站点数据。
  * 与 references/catalog.md 保持一致；新增/修改特效时同时更新这里。
  * 也供 scripts/sync-assets.mjs 做构建期文件校验。
  */
@@ -267,6 +267,13 @@ export const EFFECTS = [
     deps: [], demo: 'reading-morph-card.html', source: 'react/components/ui/ReadingMorphCard.tsx',
     props: ['title / author / synopsis', 'stats / scenes', 'resumeLabel', 'open (v-model:open)', 'width / height', 'fontHref'],
     note: '零第三方依赖：弹簧临界阻尼、双 ghost 布局测量、双色墨迹裁剪全在 useReadingMorphCard.ts，逐帧状态不进响应式；纯函数独立导出便于单测。场景图默认 Unsplash（需联网），fontHref 走外链、可传 null 自带字体。prefers-reduced-motion 下两面直接切换不做 morph。'
+  },
+  {
+    id: 'stone-house-scroll-hero', name: 'StoneHouseScrollHero', zh: '海上石屋滚动胶片 Hero', cat: '导航与页面', vue: 'hard', vueReady: true, height: 620,
+    desc: '滚动位置就是播放头：越过森林、上石阶、穿檐下、过玻璃幕墙到泳池边缘，20 秒逐帧镜头随滚动精确 seek；五轨环境声随镜头混音，末行从泳池边缘后升起，后接住处静片舞台。',
+    deps: [], demo: 'stone-house-scroll-hero.html', source: 'react/components/ui/stone-house-scroll-hero.tsx',
+    props: [],
+    note: '无 props（class / style 自动透传）；零动画库依赖，单调三次变速曲线、24fps 整帧 seek、玻璃竖梃联动、泳池裁切与 Web Audio 五轨混音都在 stoneHouseCore.ts / useStoneHouseScrollHero.ts，逐帧状态不进响应式，帧循环走 useRafLoop。素材来自 21st.dev CDN（需联网），声音只在点击开关后创建 AudioContext。组件占 780svh + 住处舞台，需独占滚动容器，预览放在 iframe 里；prefers-reduced-motion 下显示停帧静图与四张 plain stills。'
   }
 ]
 

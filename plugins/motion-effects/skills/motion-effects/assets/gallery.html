@@ -738,6 +738,13 @@ const EFFECTS = [
     note: '零第三方依赖：弹簧、双布局测量与双色墨迹裁剪在 useReadingMorphCard.ts，纯函数独立导出便于单测；场景图默认 Unsplash（需联网）。'
   },
   {
+    id: 'stone-house-scroll-hero', name: 'StoneHouseScrollHero', zh: '海上石屋滚动胶片 Hero', cat: '导航与页面', vue: 'hard',
+    desc: '滚动位置驱动 20 秒海上石屋逐帧镜头，五轨环境声随镜头混音，末行从泳池边缘升起，后接住处静片舞台。',
+    deps: [], demo: 'stone-house-scroll-hero.html', source: 'react/components/ui/stone-house-scroll-hero.tsx',
+    props: [],
+    note: '无 props，class / style 自动透传；纯曲线与混音在 stoneHouseCore.ts，DOM 引擎在 useStoneHouseScrollHero.ts，逐帧状态不进响应式；素材来自 21st.dev CDN（需联网），占 780svh 需独占滚动容器。'
+  },
+  {
     id: 'stepper', name: 'Stepper', zh: '分步引导', cat: '操作与反馈', vue: 'mid',
     desc: '分步引导：数字 / 圆点 / 条形指示器，横向与纵向布局，滑动切换与弹簧高度动画。',
     deps: ['Hugeicons'], demo: 'stepper.html', source: 'react/components/ui/Stepper.tsx',
