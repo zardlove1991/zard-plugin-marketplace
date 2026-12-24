@@ -1,6 +1,6 @@
 # @motion-effects/vue
 
-`motion-effects` 的 Vue 3 实装包（0.1）。当前包含 36 个已完成移植并有 Vitest 覆盖的组件：
+`motion-effects` 的 Vue 3 实装包（0.1）。当前包含 37 个已完成移植并有 Vitest 覆盖的组件：
 
 | 组件 | 说明 | 依赖 |
 |---|---|---|
@@ -40,8 +40,9 @@
 | `GhostFibers` | WebGL2 幽灵光纤：发光纤维飘带，鼠标聚焦 / 点击脉冲 + 景深 + 辉光 + 胶片颗粒 | 无 |
 | `AnimatedIcon` | 微动画图标：300 个 Lottie 图标，悬停 / 点击 / 循环交互自带，支持受控状态、主题色与减少动态效果 | 无（播放器内核 vendored，图标数据为 MIT 素材） |
 | `ReadingMorphCard` | 阅读 Morph 卡片：暗面绘画卡在悬停 / 聚焦 / 点击时 morph 成亮面，画框内嵌场景轮播、标题位移、双色墨迹裁剪，弹簧驱动 | 无 |
+| `StoneHouseScrollHero` | 滚动胶片 Hero：滚动位置逐帧 seek 20 秒海上石屋镜头，五轨环境声随镜头混音，末行从泳池边缘升起，后接住处静片舞台 | 无（仅 `@lucide/vue` 图标） |
 
-全部 36 个特效都已移植 + vanilla 演示为真源，按需按 `references/vue-porting.md` 移植。
+全部 37 个特效都已移植 + vanilla 演示为真源，按需按 `references/vue-porting.md` 移植。
 
 > `TerminalReplay`、`ScrollLockedVideoHero`、`PeakChart`、`GlassyDashboard` 和 `LiquidNavbar` 按 Vue 习惯设计：没有 `className` prop，`class` / `style` 自动透传到根元素；受控状态只走 `v-model`，不另发 `xxx-change` 事件。前三个组件仍保留 React 式的 `className` 与 `open-change`；`SplashCursor` / `GlassSurface` / `AnimatedList` 保留了 React 原件的 `className` / `style` props；`Shredder` 保留 React 的 `className` prop，但用 `#item` 插槽替代 `renderItem`，事件改走 `shred` / `reorder`；`SpotlightCard` 保留 `className` 与默认插槽，其余 div 属性自动透传；`Stepper` 没有 `className` prop（`class` / `style` 自动透传），步序走 `v-model:step`，步骤内容用 `#step` 作用域插槽。
 
@@ -672,10 +673,18 @@ CSS 随 SFC 自动引入，不需要单独 import CSS 文件。根类名前缀�
 - 场景图默认用 Unsplash 素材（需联网）；`fontHref` 走外链，离线可传 `null`
 - `prefers-reduced-motion` 下直接切换两面，不做 morph
 
+### StoneHouseScrollHero
+
+- 无 props；`class` / `style` 自动透传到根元素；零事件
+- 零动画库依赖：滚动位置 → 镜头秒数的单调三次曲线、24fps 整帧 seek、五轨 Web Audio 混音、文字节拍、玻璃竖梃联动与住处静片舞台全在 `stoneHouseCore.ts` / `useStoneHouseScrollHero.ts`；内联 `<style>` 搬出为 `StoneHouseScrollHero.css`；纯函数独立导出便于单测
+- 素材与文案沿用上游 21st.dev CDN 资源（需联网）；声音只在点击「Turn the sound on」或右上角开关后才创建 AudioContext 并拉取音频
+- 帧循环统一走 `useRafLoop`，减少动态效果偏好走 `usePrefersReducedMotion`；`prefers-reduced-motion` 下显示停帧静图、四张 plain stills，不渲染声音控件
+
 ## 与 React 原件的差异
 
-前三个组件是 1:1 直译。后三十三个在移植时处理了上游的几处问题或按 Vue 习惯调整，行为上有意不同（`SplashCursor` / `Shredder` / `SpotlightCard` / `GlassSurface` / `AnimatedList` / `FlipCard` / `GhostCursor` / `GridMotion` / `RubberSegment` / `TiltedCard` / `Signature` / `PaperCrumple` / `GhostFibers` 的引擎是 1:1 抽取，差异只在框架胶水与 DOM 归属）：
+前三个组件是 1:1 直译。后三十四个在移植时处理了上游的几处问题或按 Vue 习惯调整，行为上有意不同（`SplashCursor` / `Shredder` / `SpotlightCard` / `GlassSurface` / `AnimatedList` / `FlipCard` / `GhostCursor` / `GridMotion` / `RubberSegment` / `TiltedCard` / `Signature` / `PaperCrumple` / `GhostFibers` 的引擎是 1:1 抽取，差异只在框架胶水与 DOM 归属）：
 
+- `StoneHouseScrollHero` 去掉了 `framer-motion` 依赖：滚动进度、弹簧、入视口入场与住处舞台改由 `useRafLoop` + IntersectionObserver 驱动；内联样式搬出为独立 CSS 文件；无 `className` / `style` props（自动透传）
 - `TerminalReplay` 的行内标签：上游的正则要求闭合标签带名字（`[/success]`），而它的数据全用 `[/]`，所以标签从来没有被解析过，是原样打印的。这里两种闭合都认。
 - `TerminalReplay` 跳过 spinner / progress 步骤时立即结束；上游会原地空转到该步骤的时长走完。
 - `TerminalReplay` 在 `script` 或回放参数变化时不会自动重播（上游在 `autoplay` 下会因此重播）。需要重播时调用 `play()`，或者修改组件的 `key`。
@@ -744,7 +753,7 @@ pnpm check       # test + typecheck + 标识符审计
 - `ScrollLockedVideoHero` 没有 poster：视频数据加载前显示深色背景和标题。
 - `TerminalReplay` 的无障碍文案、复制按钮标题和默认脚本沿用上游的写法，没有做本地化。
 - `PeakChart` 运行中修改 `width` 会重建画布并重播揭示动画（上游 effect 依赖 `[width, u]` 的语义）；`fontStretch` 的实际效果随平台字体支持变化。
-- 三十六个组件都做了 SSR 安全处理：浏览器 API 只在 `onMounted` 或用户事件中访问；`AnimatedIcon` 的 `matchMedia` 订阅与播放器内核都在 `typeof window` 守卫内，SSR 时只渲染空容器；`LiquidNavbar` 的 `getContext` / `matchMedia` / `AudioContext` 同样如此。`GlassyDashboard` 的 `matchMedia` / `ResizeObserver` / `history` 也在挂载后才用；`SplashCursor` 的 `getContext` / `matchMedia`、`Shredder` 的 `ResizeObserver` / canvas 上下文、`SpotlightCard` 的 `matchMedia` / `IntersectionObserver` 同样只在挂载后访问；`GlassSurface` 的 `getContext` / `Image` / `ResizeObserver` / `IntersectionObserver` / `canvas 2d` 也都在挂载后；`AnimatedList` 的 `matchMedia` / `CSS.supports` / `IntersectionObserver` / `ResizeObserver` / `window` 监听同样只在挂载后；`FlipCard` 的 `useReducedMotion` / 指针捕获同样只在挂载与事件中；`GhostCursor` 的 `getContext` / `matchMedia` / `window` 指针监听 / `IntersectionObserver` 同样只在挂载后；`GridMotion` 的 `ResizeObserver` / `IntersectionObserver` / `window` 监听同样只在挂载后；`RubberSegment` 的 `ResizeObserver` / `document.fonts` / 指针捕获同样只在挂载后；`TiltedCard` 的 `matchMedia` / `IntersectionObserver` / 陀螺仪权限同样只在挂载后；`Signature` 的 canvas 2d / `devicePixelRatio` / `IntersectionObserver` 同样只在挂载后；`PaperCrumple` 的 `WebGLRenderer` / `TextureLoader` / `matchMedia` 同样只在挂载后；`ReflectiveCard` 的 `getContext` / `getUserMedia` / `matchMedia` 同样只在挂载后；`PillNav` 的 `matchMedia` / `ResizeObserver` / `document.fonts` 同样只在挂载后；`MagicBento` 的 `matchMedia` / `ResizeObserver` / `getAnimations` / `canvas 2d` 同样只在挂载后；`GlassFolder` 的 `IntersectionObserver` / `devicePixelRatio` / `canvas 2d` 同样只在挂载后；`GlassIconReveal` / `GlassReveal21st` 的 `getContext` / `matchMedia` / `IntersectionObserver` 同样只在挂载后；`AIPromptBox` 的 `FileReader` / `ResizeObserver` / `document` paste / 录音计时器同样只在挂载后或事件中；`Stepper` 的 `ResizeObserver` / `matchMedia` / `CSS.supports` / `element.animate` 同样只在挂载后或事件中；`ClickSpark` 的 `matchMedia` / `document.createElement('canvas')` / `canvas.getContext('2d')` 同样只在挂载后或事件中；`GooeyNav` 的 `matchMedia` / `canvas.getContext('webgl2')` / `ResizeObserver` / `document.fonts.ready` 同样只在挂载后访问；`Dock` 的 `matchMedia` / `ResizeObserver` / `document.activeElement` 同样只在挂载后或事件中访问；`Lanyard` 的 WebGL 上下文探测 / `WebGLRenderer` / `Image` / canvas 2d / `matchMedia` / `ResizeObserver` / `IntersectionObserver` / `visibilitychange` 同样只在挂载后访问；`CircularGallery` 的 WebGL2 上下文 / `Image` / `FontFace` / `document.fonts` / `matchMedia` / `ResizeObserver` / `IntersectionObserver` 同样只在挂载后访问；`Stack` 的 `matchMedia` / `MotionValue` / `ResizeObserver` 与 `window` 指针监听同样只在挂载后访问；`GhostFibers` 的 WebGL2 上下文 / `matchMedia` / `ResizeObserver` / `IntersectionObserver` / `visibilitychange` 与 `window` 指针监听同样只在挂载后访问。`ReadingMorphCard` 的 `matchMedia` / `ResizeObserver` / `document.fonts` 同样只在挂载后访问。
+- 三十七个组件都做了 SSR 安全处理：浏览器 API 只在 `onMounted` 或用户事件中访问；`AnimatedIcon` 的 `matchMedia` 订阅与播放器内核都在 `typeof window` 守卫内，SSR 时只渲染空容器；`LiquidNavbar` 的 `getContext` / `matchMedia` / `AudioContext` 同样如此。`GlassyDashboard` 的 `matchMedia` / `ResizeObserver` / `history` 也在挂载后才用；`SplashCursor` 的 `getContext` / `matchMedia`、`Shredder` 的 `ResizeObserver` / canvas 上下文、`SpotlightCard` 的 `matchMedia` / `IntersectionObserver` 同样只在挂载后访问；`GlassSurface` 的 `getContext` / `Image` / `ResizeObserver` / `IntersectionObserver` / `canvas 2d` 也都在挂载后；`AnimatedList` 的 `matchMedia` / `CSS.supports` / `IntersectionObserver` / `ResizeObserver` / `window` 监听同样只在挂载后；`FlipCard` 的 `useReducedMotion` / 指针捕获同样只在挂载与事件中；`GhostCursor` 的 `getContext` / `matchMedia` / `window` 指针监听 / `IntersectionObserver` 同样只在挂载后；`GridMotion` 的 `ResizeObserver` / `IntersectionObserver` / `window` 监听同样只在挂载后；`RubberSegment` 的 `ResizeObserver` / `document.fonts` / 指针捕获同样只在挂载后；`TiltedCard` 的 `matchMedia` / `IntersectionObserver` / 陀螺仪权限同样只在挂载后；`Signature` 的 canvas 2d / `devicePixelRatio` / `IntersectionObserver` 同样只在挂载后；`PaperCrumple` 的 `WebGLRenderer` / `TextureLoader` / `matchMedia` 同样只在挂载后；`ReflectiveCard` 的 `getContext` / `getUserMedia` / `matchMedia` 同样只在挂载后；`PillNav` 的 `matchMedia` / `ResizeObserver` / `document.fonts` 同样只在挂载后；`MagicBento` 的 `matchMedia` / `ResizeObserver` / `getAnimations` / `canvas 2d` 同样只在挂载后；`GlassFolder` 的 `IntersectionObserver` / `devicePixelRatio` / `canvas 2d` 同样只在挂载后；`GlassIconReveal` / `GlassReveal21st` 的 `getContext` / `matchMedia` / `IntersectionObserver` 同样只在挂载后；`AIPromptBox` 的 `FileReader` / `ResizeObserver` / `document` paste / 录音计时器同样只在挂载后或事件中；`Stepper` 的 `ResizeObserver` / `matchMedia` / `CSS.supports` / `element.animate` 同样只在挂载后或事件中；`ClickSpark` 的 `matchMedia` / `document.createElement('canvas')` / `canvas.getContext('2d')` 同样只在挂载后或事件中；`GooeyNav` 的 `matchMedia` / `canvas.getContext('webgl2')` / `ResizeObserver` / `document.fonts.ready` 同样只在挂载后访问；`Dock` 的 `matchMedia` / `ResizeObserver` / `document.activeElement` 同样只在挂载后或事件中访问；`Lanyard` 的 WebGL 上下文探测 / `WebGLRenderer` / `Image` / canvas 2d / `matchMedia` / `ResizeObserver` / `IntersectionObserver` / `visibilitychange` 同样只在挂载后访问；`CircularGallery` 的 WebGL2 上下文 / `Image` / `FontFace` / `document.fonts` / `matchMedia` / `ResizeObserver` / `IntersectionObserver` 同样只在挂载后访问；`Stack` 的 `matchMedia` / `MotionValue` / `ResizeObserver` 与 `window` 指针监听同样只在挂载后访问；`GhostFibers` 的 WebGL2 上下文 / `matchMedia` / `ResizeObserver` / `IntersectionObserver` / `visibilitychange` 与 `window` 指针监听同样只在挂载后访问。`ReadingMorphCard` 的 `matchMedia` / `ResizeObserver` / `document.fonts` 同样只在挂载后访问；`StoneHouseScrollHero` 的 `matchMedia` / `IntersectionObserver` / `canvas 2d` 噪点瓦片 / `AudioContext` / `fetch` 同样只在挂载后或点击后访问。
 - `GlassyDashboard` 的示例数据固定三个周期（7/30/90 天）与四视图；CSV 只在浏览器本地生成，不上传。背景图为 Unsplash 远程资源，离线时只有底色。
 - `SplashCursor` 需要 WebGL2 与浮点纹理扩展；不支持时只显示静态降级提示。弱机建议 `quality="low"`，主题切到 `light` 时要配浅色背景。
 - `Shredder` 的行快照依赖 `SVG foreignObject` + canvas，跨域图片会被污染；同页多实例时各自独立（引擎状态不共享）。

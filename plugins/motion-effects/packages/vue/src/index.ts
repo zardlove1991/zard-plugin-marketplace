@@ -37,6 +37,7 @@ import CircularGallery from './components/CircularGallery.vue'
 import Stack from './components/Stack.vue'
 import GhostFibers from './components/GhostFibers.vue'
 import ReadingMorphCard from './components/ReadingMorphCard.vue'
+import StoneHouseScrollHero from './components/StoneHouseScrollHero.vue'
 import { AnimatedIcon } from '@motion-effects/icons'
 
 export {
@@ -78,6 +79,7 @@ export {
   Stack,
   GhostFibers,
   ReadingMorphCard,
+  StoneHouseScrollHero,
   AnimatedIcon
 }
 
@@ -125,6 +127,7 @@ const ALL_COMPONENTS: Record<string, Component> = {
   Stack,
   GhostFibers,
   ReadingMorphCard,
+  StoneHouseScrollHero,
   AnimatedIcon
 }
 

@@ -53,6 +53,7 @@ export const MOTION_EFFECTS_COMPONENTS: ReadonlySet<string> = new Set([
   'SpotlightCard',
   'Stack',
   'Stepper',
+  'StoneHouseScrollHero',
   'SwipeRow',
   'TerminalReplay',
   'TiltedCard',
