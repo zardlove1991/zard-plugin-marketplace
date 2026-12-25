@@ -1,9 +1,9 @@
-name: Build 启停台
+name: Build 研控台
 
 on:
   push:
     branches: [main]
-    tags: ["v*", "qitingtai-v*"]
+    tags: ["v*", "yankongtai-v*", "qitingtai-v*"]
   workflow_dispatch:
 
 permissions:
@@ -63,8 +63,8 @@ jobs:
         working-directory: java-launcher
         run: pnpm tauri build ${{ matrix.args }}
 
-      # GitHub Release 会把非 ASCII 文件名替换成下划线（启停台_0.1.0_x64-setup.exe -> _0.1.0_x64-setup.exe），
-      # 这里先统一改成 ASCII 文件名再上传产物。安装包内部的显示名称仍是「启停台」。
+      # 统一成 ASCII 文件名（研控台_0.1.3_x64-setup.exe -> yankongtai_0.1.3_x64-setup.exe），
+      # 这里先统一改成 ASCII 文件名再上传产物。安装包内部的显示名称仍是「研控台」。
       - name: Normalize installer file names (ASCII)
         shell: bash
         working-directory: java-launcher
@@ -73,19 +73,19 @@ jobs:
           find src-tauri/target -type f \( -path '*/bundle/dmg/*.dmg' -o -path '*/bundle/nsis/*.exe' -o -path '*/bundle/msi/*.msi' \) -print0 |
             while IFS= read -r -d '' f; do
               base="$(basename "$f")"
-              ascii="${base//启停台/qitingtai}"
+              ascii="${base//研控台/yankongtai}"
               cp "$f" "dist-artifacts/$ascii"
             done
           ls -la dist-artifacts
 
       - uses: actions/upload-artifact@v4
         with:
-          name: qitingtai-${{ matrix.name }}
+          name: yankongtai-${{ matrix.name }}
           path: java-launcher/dist-artifacts/*
           if-no-files-found: error
 
   release:
-    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/qitingtai-v')) }}
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/yankongtai-v') || startsWith(github.ref, 'refs/tags/qitingtai-v')) }}
     needs: build
     runs-on: ubuntu-latest
     steps:

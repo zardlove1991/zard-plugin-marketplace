@@ -11,6 +11,7 @@ const SKIP_DIRS: &[&str] = &[
     ".git",
     "Library",
     "Applications",
+    "Downloads",
     ".cindy-worktrees",
     ".playwright-mcp",
     ".code-review-graph",
@@ -36,7 +37,10 @@ pub struct DiscoveredProject {
     /// 仓库下可启动模块总数；>1 时模块名带仓库前缀展示
     pub repo_module_count: usize,
     pub name: String,
+    /// 内部启动管线类别：maven / gradle / vue（所有前端项目共用）
     pub build: String,
+    /// 具体前端框架：vue / nuxt / react / next / uni-app / node；Java 模块为 maven / gradle
+    pub framework: String,
     pub cwd: String,
     pub command: String,
     pub bin: String,
@@ -79,6 +83,62 @@ fn has_boot_run_task(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn package_json(root: &Path) -> Option<serde_json::Value> {
+    fs::read_to_string(root.join("package.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+}
+
+fn dependency_names(json: &serde_json::Value, section: &str) -> Vec<String> {
+    json.get(section)
+        .and_then(|v| v.as_object())
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+fn all_dependencies(json: &serde_json::Value) -> Vec<String> {
+    ["dependencies", "devDependencies", "peerDependencies"]
+        .iter()
+        .flat_map(|s| dependency_names(json, s))
+        .collect()
+}
+
+fn scripts(json: &serde_json::Value) -> Option<&serde_json::Map<String, serde_json::Value>> {
+    json.get("scripts").and_then(|v| v.as_object())
+}
+
+/// 从 package.json 的依赖与脚本推断前端框架；无法识别时返回 None。
+fn detect_framework(json: &serde_json::Value) -> Option<&'static str> {
+    let deps = all_dependencies(json);
+    let has = |name: &str| deps.iter().any(|d| d == name);
+    let scripts = scripts(json);
+    let has_script = |name: &str| scripts.is_some_and(|s| s.contains_key(name));
+    if has("@dcloudio/uni-app") || has("@dcloudio/vite-plugin-uni") {
+        Some("uni-app")
+    } else if has("nuxt") || has("nuxt3") {
+        Some("nuxt")
+    } else if has("next") {
+        Some("next")
+    } else if has("vue") || has("@vitejs/plugin-vue") {
+        Some("vue")
+    } else if has("react") || has("react-dom") || has("@vitejs/plugin-react") {
+        Some("react")
+    } else if has_script("dev")
+        || has_script("start")
+        || has("vite")
+        || has("webpack")
+        || has("express")
+        || has("koa")
+        || has("fastify")
+        || has("@nestjs/core")
+        || has("nodemon")
+    {
+        Some("node")
+    } else {
+        None
+    }
+}
+
 fn is_build_root(dir: &Path) -> Option<&'static str> {
     if dir.join("pom.xml").is_file() {
         return Some("maven");
@@ -88,13 +148,13 @@ fn is_build_root(dir: &Path) -> Option<&'static str> {
     }
     let pkg = dir.join("package.json");
     if pkg.is_file() {
-        if let Ok(text) = fs::read_to_string(&pkg) {
-            let lower = text.to_lowercase();
-            let has_vue = lower.contains("\"vue\"")
-                || lower.contains("\"nuxt\"")
-                || lower.contains("\"@vitejs/plugin-vue\"");
-            let has_dev = lower.contains("\"dev\"");
-            if has_vue && has_dev {
+        if let Some(json) = package_json(dir) {
+            let scripts = scripts(&json);
+            let runnable = scripts.is_some_and(|s| {
+                s.contains_key("dev") || s.contains_key("start") || s.contains_key("dev:h5")
+            });
+            if detect_framework(&json).is_some() && runnable {
+                // 所有前端项目沿用同一套 Node 启动管线，具体框架放在 framework 字段
                 return Some("vue");
             }
         }
@@ -102,8 +162,8 @@ fn is_build_root(dir: &Path) -> Option<&'static str> {
     None
 }
 
-fn detect_vue_port(root: &Path) -> Option<u16> {
-    // 1. .env* 里的 VITE_PORT
+fn detect_frontend_port(root: &Path) -> Option<u16> {
+    // 1. .env* 里的 VITE_PORT / PORT / NUXT_PORT / UNI_PORT
     if let Ok(entries) = fs::read_dir(root) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -114,17 +174,26 @@ fn detect_vue_port(root: &Path) -> Option<u16> {
             }
             if let Ok(text) = fs::read_to_string(&path) {
                 for line in text.lines() {
-                    if let Some(rest) = line.trim().strip_prefix("VITE_PORT=") {
-                        if let Some(port) = parse_port(rest.trim_start_matches(['\'', '"'])) {
-                            return Some(port);
+                    for key in ["VITE_PORT=", "PORT=", "NUXT_PORT=", "UNI_PORT="] {
+                        if let Some(rest) = line.trim().strip_prefix(key) {
+                            if let Some(port) = parse_port(rest.trim_start_matches(['\'', '"'])) {
+                                return Some(port);
+                            }
                         }
                     }
                 }
             }
         }
     }
-    // 2. vite.config.* / nuxt.config.* 中的 port: NNNN
-    for name in ["vite.config.ts", "vite.config.js", "vite.config.mts", "nuxt.config.ts"] {
+    // 2. vite.config.* / nuxt.config.* / uni.config.* 中的 port: NNNN
+    for name in [
+        "vite.config.ts",
+        "vite.config.js",
+        "vite.config.mts",
+        "nuxt.config.ts",
+        "nuxt.config.js",
+        "uni.config.ts",
+    ] {
         let path = root.join(name);
         if let Ok(text) = fs::read_to_string(&path) {
             let mut rest = text.as_str();
@@ -377,13 +446,15 @@ fn detect_env_modes(root: &Path) -> Vec<String> {
     modes
 }
 
-/// 从 package.json 的 dev 脚本里读出默认 --mode（如 vite --mode test）。
+/// 从 package.json 的 dev / start 脚本里读出默认 --mode（如 vite --mode test）。
 fn detect_default_mode(root: &Path) -> Option<String> {
-    let text = fs::read_to_string(root.join("package.json")).ok()?;
-    let idx = text.find("\"dev\"")?;
-    let rest = &text[idx..text.len().min(idx + 300)];
-    let mode_idx = rest.find("--mode")?;
-    let after = rest[mode_idx + 6..].trim_start();
+    let json = package_json(root)?;
+    let script = scripts(&json)?;
+    let command = ["dev", "dev:h5", "start", "serve"]
+        .iter()
+        .find_map(|k| script.get(*k)?.as_str())?;
+    let idx = command.find("--mode")?;
+    let after = command[idx + 6..].trim_start();
     let end = after
         .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
         .unwrap_or(after.len());
@@ -408,6 +479,45 @@ pub fn vue_mode_command(bin: &str, mode: &str) -> (String, Vec<String>, String) 
             "npm".into(),
             vec!["exec".into(), "--".into(), "vite".into(), "--mode".into(), mode.into()],
             format!("npm exec -- vite --mode {mode}"),
+        ),
+    }
+}
+
+/// 按项目实际工具链构造 --mode 命令：Vite 项目直调 vite，其余项目把参数透传给启动脚本。
+pub fn frontend_mode_command(root: &Path, bin: &str, mode: &str) -> (String, Vec<String>, String) {
+    let json = package_json(root);
+    let framework = json.as_ref().and_then(detect_framework);
+    let has_vite = json
+        .as_ref()
+        .is_some_and(|j| all_dependencies(j).iter().any(|d| d == "vite"));
+    // uni-app / nuxt 的 dev 脚本走自己的 CLI，即使依赖里有 vite 也不能直接调 vite
+    if has_vite && !matches!(framework, Some("uni-app") | Some("nuxt")) {
+        return vue_mode_command(bin, mode);
+    }
+    let script = json
+        .as_ref()
+        .and_then(|j| {
+            let s = scripts(j)?;
+            ["dev", "dev:h5", "start", "serve"]
+                .into_iter()
+                .find(|k| s.contains_key(*k))
+        })
+        .unwrap_or("dev");
+    match bin {
+        "pnpm" => (
+            "pnpm".into(),
+            vec![script.into(), "--mode".into(), mode.into()],
+            format!("pnpm {script} --mode {mode}"),
+        ),
+        "yarn" => (
+            "yarn".into(),
+            vec![script.into(), "--mode".into(), mode.into()],
+            format!("yarn {script} --mode {mode}"),
+        ),
+        _ => (
+            "npm".into(),
+            vec!["run".into(), script.into(), "--".into(), "--mode".into(), mode.into()],
+            format!("npm run {script} -- --mode {mode}"),
         ),
     }
 }
@@ -493,6 +603,7 @@ fn module_project(
         repo_module_count: count,
         name,
         build: build.to_string(),
+        framework: build.to_string(),
         cwd: cwd_str,
         command,
         bin,
@@ -518,7 +629,7 @@ pub fn project_from_path(path: &str) -> Option<DiscoveredProject> {
     }
     let build = is_build_root(&root)?;
     if build == "vue" {
-        return vue_project(&root);
+        return frontend_project(&root);
     }
     let modules = module_dirs(&root, build);
     if modules.is_empty() {
@@ -536,30 +647,49 @@ pub fn project_from_path(path: &str) -> Option<DiscoveredProject> {
     Some(module_project(&root, pick, build, count, None, None, None))
 }
 
-fn vue_project(root: &Path) -> Option<DiscoveredProject> {
+fn frontend_project(root: &Path) -> Option<DiscoveredProject> {
+    let json = package_json(root)?;
+    let framework = detect_framework(&json)?;
+    let start_script = ["dev", "dev:h5", "start", "serve"]
+        .into_iter()
+        .find(|s| scripts(&json).is_some_and(|m| m.contains_key(*s)))?;
     let root_str = root.to_string_lossy().into_owned();
     let name = root
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| root_str.clone());
     let (bin, args, command) = if root.join("pnpm-lock.yaml").is_file() {
-        ("pnpm".to_string(), vec!["dev".to_string()], "pnpm dev".to_string())
+        (
+            "pnpm".to_string(),
+            vec![start_script.to_string()],
+            format!("pnpm {start_script}"),
+        )
     } else if root.join("yarn.lock").is_file() {
-        ("yarn".to_string(), vec!["dev".to_string()], "yarn dev".to_string())
+        (
+            "yarn".to_string(),
+            vec![start_script.to_string()],
+            format!("yarn {start_script}"),
+        )
     } else {
-        ("npm".to_string(), vec!["run".to_string(), "dev".to_string()], "npm run dev".to_string())
+        (
+            "npm".to_string(),
+            vec!["run".to_string(), start_script.to_string()],
+            format!("npm run {start_script}"),
+        )
     };
     Some(DiscoveredProject {
         path: root_str.clone(),
         project_root: root_str.clone(),
         repo_module_count: 1,
         name,
+        // 沿用既有前端启动管线，界面通过 framework 显示真实框架
         build: "vue".to_string(),
+        framework: framework.to_string(),
         cwd: root_str.clone(),
         command,
         bin,
         args,
-        port: detect_vue_port(root),
+        port: detect_frontend_port(root),
         modules: vec![root_str],
         boot_module: false,
         profiles: Vec::new(),
@@ -604,7 +734,7 @@ pub fn discover(roots: &[String], extra: &[String]) -> Vec<DiscoveredProject> {
             continue;
         };
         if build == "vue" {
-            if let Some(p) = vue_project(&root) {
+            if let Some(p) = frontend_project(&root) {
                 out.push(p);
             }
             continue;
@@ -740,6 +870,56 @@ mod tests {
             assert!(p.name.starts_with("tiejiantou-api/"), "多模块名字应带仓库前缀：{}", p.name);
             assert!(p.command.contains("mvn spring-boot:run"), "{}", p.command);
         }
+    }
+
+    #[test]
+    fn detects_react_uniapp_and_node_projects() {
+        let base = std::env::temp_dir().join(format!("yankongtai-frontend-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let mk = |name: &str, pkg: &str, env: &str| {
+            let dir = base.join(name);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("package.json"), pkg).unwrap();
+            fs::write(dir.join(".env.test"), env).unwrap();
+            dir
+        };
+        mk(
+            "react-app",
+            r#"{"scripts":{"dev":"vite --port 5173"},"dependencies":{"react":"^19.0.0","react-dom":"^19.0.0"},"devDependencies":{"vite":"^6.0.0"}}"#,
+            "PORT=5174\n",
+        );
+        let uni = mk(
+            "uni-app",
+            r#"{"scripts":{"dev:h5":"uni -p h5"},"dependencies":{"@dcloudio/uni-app":"^3.0.0"},"devDependencies":{"vite":"^5.0.0"}}"#,
+            "UNI_PORT=8080\n",
+        );
+        let node = mk(
+            "node-api",
+            r#"{"scripts":{"start":"node index.js"},"dependencies":{"express":"^4.0.0"}}"#,
+            "PORT=3001\n",
+        );
+        let found = discover(&[base.to_string_lossy().into_owned()], &[]);
+        assert_eq!(found.len(), 3, "React / uni-app / Node 都应被发现");
+        let r = found.iter().find(|p| p.path.ends_with("react-app")).unwrap();
+        assert_eq!(r.framework, "react");
+        assert_eq!(r.build, "vue", "前端共用同一启动管线");
+        assert_eq!(r.command, "npm run dev");
+        assert_eq!(r.port, Some(5174));
+        let u = found.iter().find(|p| p.path.ends_with("uni-app")).unwrap();
+        assert_eq!(u.framework, "uni-app");
+        assert_eq!(u.command, "npm run dev:h5");
+        assert_eq!(u.port, Some(8080));
+        let n = found.iter().find(|p| p.path.ends_with("node-api")).unwrap();
+        assert_eq!(n.framework, "node");
+        assert_eq!(n.command, "npm run start");
+        assert_eq!(n.port, Some(3001));
+        let (bin, args, cmd) = frontend_mode_command(&node, "npm", "prod");
+        assert_eq!(bin, "npm");
+        assert_eq!(args, vec!["run", "start", "--", "--mode", "prod"]);
+        assert_eq!(cmd, "npm run start -- --mode prod");
+        let (_, _, uni_cmd) = frontend_mode_command(&uni, "npm", "prod");
+        assert_eq!(uni_cmd, "npm run dev:h5 -- --mode prod", "uni-app 不能绕过 uni CLI 直调 vite");
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

@@ -42,6 +42,12 @@ pub struct StoredConfig {
     pub notify_on_exit: bool,
     /// 长时间运行的提醒阈值（小时），0 表示不提醒
     pub long_run_hours: u32,
+    /// 云效个人访问令牌；留空时自动读取 ~/.codebuddy/mcp.json 中的本地云效 MCP 配置
+    pub yunxiao_token: Option<String>,
+    /// 云效组织 ID
+    pub yunxiao_org_id: String,
+    /// 云效项目 ID
+    pub yunxiao_space_id: String,
 }
 
 impl Default for StoredConfig {
@@ -55,6 +61,9 @@ impl Default for StoredConfig {
             groups: Vec::new(),
             notify_on_exit: true,
             long_run_hours: 24,
+            yunxiao_token: None,
+            yunxiao_org_id: String::new(),
+            yunxiao_space_id: String::new(),
         }
     }
 }

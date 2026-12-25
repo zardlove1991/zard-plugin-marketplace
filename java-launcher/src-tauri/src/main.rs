@@ -1,4 +1,4 @@
-//! 启停台：本机 Java / 前端项目可视化启动与进程管理。
+//! 研控台：本机 Java / 前端项目可视化启动与进程管理。
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -8,8 +8,10 @@ mod monitor;
 mod node_version;
 mod process;
 mod project_config;
+mod updater;
+mod yunxiao;
 
-use discover::{discover, project_from_path, vue_mode_command, DiscoveredProject};
+use discover::{discover, frontend_mode_command, project_from_path, DiscoveredProject};
 use monitor::{shared as shared_monitor, Monitored, RunEvent, Verdict, WATCHER_RUNNING};
 use project_config::{ConfigStore, LaunchOverrides, ProjectGroup, StoredConfig};
 use serde::Serialize;
@@ -22,7 +24,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, State, Theme, WebviewWindowBuilder};
 
-use process::{spawn_project, tail_lines, SpawnOptions};
+use process::{spawn_project, tail_lines, tail_lines_with_stats, SpawnOptions};
 
 struct AppState {
     config: Mutex<StoredConfig>,
@@ -41,6 +43,7 @@ struct ProjectInfo {
     repo_module_count: usize,
     name: String,
     build: String,
+    framework: String,
     cwd: String,
     command: String,
     port: Option<u16>,
@@ -96,7 +99,7 @@ fn data_dir() -> PathBuf {
         std::env::var("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|_| process::home_dir().join("AppData/Roaming"))
-            .join("启停台")
+            .join("研控台")
     }
 }
 
@@ -225,7 +228,8 @@ fn effective_launch(
     if project.build == "vue" {
         let mode = env_mode.map(str::to_string).or_else(|| project.default_mode.clone());
         if let Some(m) = mode.as_deref() {
-            let (bin, args, command) = vue_mode_command(&project.bin, m);
+            let (bin, args, command) =
+                frontend_mode_command(Path::new(&project.project_root), &project.bin, m);
             return (PathBuf::from(bin), args, command);
         }
         return (PathBuf::from(project.bin.clone()), project.args.clone(), project.command.clone());
@@ -373,6 +377,7 @@ fn build_project_info(p: &DiscoveredProject, state: &AppState, snap: &process::S
         repo_module_count: p.repo_module_count,
         name: p.name.clone(),
         build: p.build.clone(),
+        framework: p.framework.clone(),
         cwd: p.cwd.clone(),
         command,
         port: p.port,
@@ -966,13 +971,22 @@ async fn rebuild_and_start(path: String, app: tauri::AppHandle) -> Result<(), St
     .map_err(|e| format!("构建任务异常: {e}"))?
 }
 
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct LogResult {
+    text: String,
+    total_lines: usize,
+    error_count: usize,
+    warn_count: usize,
+}
+
 #[tauri::command]
 fn get_logs(
     path: String,
     lines: usize,
     log_path: Option<String>,
     state: State<'_, AppState>,
-) -> String {
+) -> LogResult {
     let dir = log_dir();
     // 优先使用前端传入的日志路径（编译中是 *-build.log），限制在日志目录内
     let selected = log_path
@@ -995,7 +1009,14 @@ fn get_logs(
                 .unwrap_or_else(|| "project".into());
             dir.join(safe_log_name(&name, &path))
         });
-    tail_lines(&selected, lines.min(500))
+    let (text, total_lines, error_count, warn_count) =
+        tail_lines_with_stats(&selected, lines.min(500));
+    LogResult {
+        text,
+        total_lines,
+        error_count,
+        warn_count,
+    }
 }
 
 #[tauri::command]
@@ -1144,6 +1165,32 @@ fn pick_project_dir() -> Result<Option<String>, String> {
     {
         process::win_impl::pick_dir()
     }
+}
+
+/// 用系统默认浏览器打开 HTTPS 外部链接（如 Release 下载页）。
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") {
+        return Err("只允许打开 HTTPS 链接".into());
+    }
+    #[cfg(not(windows))]
+    std::process::Command::new("open")
+        .arg(&url)
+        .status()
+        .map_err(|e| format!("打开浏览器失败: {e}"))?;
+    #[cfg(windows)]
+    process::win_impl::open_url(&url)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[tauri::command]
+fn app_platform() -> String {
+    std::env::consts::OS.to_string()
 }
 
 /// 用系统默认浏览器打开本机项目端口（仅允许 localhost / 127.0.0.1）。
@@ -1349,7 +1396,7 @@ fn start_watcher(app: tauri::AppHandle) {
                             });
                             if notify {
                                 os_notify(
-                                    "启停台 · 长时间运行",
+                                    "研控台 · 长时间运行",
                                     &format!("{} 已运行 {} 小时，确认是否还需要", m.name, hours),
                                 );
                             }
@@ -1384,9 +1431,9 @@ fn update_tray_title(app: &tauri::AppHandle) {
         };
         let _ = tray.set_title(title);
         let _ = tray.set_tooltip(if count > 0 {
-            Some(format!("启停台：{} 个项目运行中", count))
+            Some(format!("研控台：{} 个项目运行中", count))
         } else {
-            Some("启停台".to_string())
+            Some("研控台".to_string())
         });
     }
 }
@@ -1395,7 +1442,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     let show = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
     let stop_all_item = MenuItem::with_id(app, "stop-all", "全部停止", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出启停台", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "退出研控台", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &stop_all_item, &quit])?;
     let mut builder = tauri::tray::TrayIconBuilder::with_id("main")
         .menu(&menu)
@@ -1413,7 +1460,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
                 tauri::async_runtime::spawn(async move {
                     if let Ok(stopped) = stop_all(handle.clone()).await {
                         if !stopped.is_empty() {
-                            os_notify("启停台", &format!("已停止 {} 个项目", stopped.len()));
+                            os_notify("研控台", &format!("已停止 {} 个项目", stopped.len()));
                         }
                     }
                 });
@@ -1539,11 +1586,24 @@ fn main() {
             pick_project_dir,
             reveal_in_finder,
             open_local_port,
+            open_external_url,
+            app_version,
+            app_platform,
+            updater::app_install_update,
             set_theme,
             splash_ready,
             show_main_window,
             rebuild_and_start,
             install_deps,
+            yunxiao::yunxiao_status,
+            yunxiao::yunxiao_list_tasks,
+            yunxiao::yunxiao_get_task_detail,
+            yunxiao::yunxiao_list_effort_records,
+            yunxiao::yunxiao_list_my_efforts,
+            yunxiao::yunxiao_list_my_change_requests,
+            yunxiao::yunxiao_update_status,
+            yunxiao::yunxiao_add_effort,
+            yunxiao::yunxiao_add_comment,
         ])
         .build(tauri::generate_context!())
         .expect("Tauri 应用初始化失败")

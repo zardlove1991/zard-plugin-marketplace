@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Toaster, toast } from "sonner";
 import {
@@ -6,8 +6,10 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   Copy,
   Cpu,
+  Download,
   ExternalLink,
   FolderOpen,
   FolderPlus,
@@ -27,6 +29,19 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import YunxiaoPanel from "./components/YunxiaoPanel";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   api,
   emptyOverrides,
@@ -36,8 +51,10 @@ import {
   type JavaProc,
   type JavaRuntime,
   type LaunchOverrides,
+  type LogResult,
   type ProjectInfo,
   type RunEvent,
+  type YunxiaoStatus,
 } from "./lib/tauri";
 
 // Tauri v2 的命令 Err(String) 在前端 reject 出的是字符串，不是 Error 对象
@@ -67,6 +84,96 @@ function formatDuration(sec: number): string {
 function formatClock(epochSec: number | null): string {
   if (!epochSec || epochSec <= 0) return "—";
   return new Date(epochSec * 1000).toLocaleTimeString("zh-CN", { hour12: false });
+}
+
+type LogLevel = "error" | "warn" | "debug" | "info";
+const ERROR_LINE = /ERROR|FATAL|Exception|Caused by/i;
+const WARN_LINE = /WARN|警告/i;
+const DEBUG_LINE = /^\s*DEBUG\b/i;
+
+function logLineLevel(line: string): LogLevel {
+  if (ERROR_LINE.test(line)) return "error";
+  if (WARN_LINE.test(line)) return "warn";
+  if (DEBUG_LINE.test(line)) return "debug";
+  return "info";
+}
+
+const RELEASES_API =
+  "https://api.github.com/repos/zardlove1991/zard-plugin-marketplace/releases?per_page=20";
+const UPDATE_CACHE_KEY = "qitingtai-last-update-check";
+// 只认「研控台」自己的发布标签；旧 qitingtai-v* 是启停台时期的包，升级过去会降级
+const UPDATE_TAG = /^yankongtai-v\d|^v\d/;
+
+interface ReleaseInfo {
+  version: string;
+  url: string;
+  downloadUrl: string | null;
+  notes: string;
+}
+
+interface UpdateProgress {
+  stage: "downloading" | "installing" | "done" | "error";
+  percent: number | null;
+  message: string;
+}
+
+function compareVersions(a: string, b: string): number {
+  const pa = a.replace(/^v/i, "").split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  const pb = b.replace(/^v/i, "").split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+type TrendSample = { t: number; cpu: number; memMb: number };
+type TrendState = {
+  startedAt: number | null;
+  samples: TrendSample[];
+  cpuPeak: number;
+  memPeak: number;
+};
+
+const TREND_WINDOW_MS = 5 * 60 * 1000;
+const TREND_MAX_SAMPLES = 100;
+
+/** 48×16 的迷你趋势线，Y 轴按窗口内最大值自适应（CPU 可超过 100%）。 */
+function Sparkline({
+  values,
+  color,
+  dim = false,
+}: {
+  values: number[];
+  color: string;
+  dim?: boolean;
+}) {
+  const w = 48;
+  const h = 16;
+  if (values.length < 2) {
+    return <span className="inline-block shrink-0" style={{ width: w, height: h }} />;
+  }
+  const max = Math.max(...values, 1);
+  const points = values
+    .map((v, i) => {
+      const x = (i / (values.length - 1)) * (w - 2) + 1;
+      const y = h - 1 - (v / max) * (h - 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" className="shrink-0">
+      <polyline
+        points={points}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={dim ? 0.4 : 1}
+      />
+    </svg>
+  );
 }
 
 /** 路径按平台分隔符取最后一段 */
@@ -151,7 +258,7 @@ function ModePicker({
         aria-expanded={open}
         className={`inline-flex items-center gap-0.5 h-[19px] px-1.5 rounded-md text-[10px] font-medium border transition-colors shrink-0 ${
           active
-            ? "!bg-violet-500/15 !border-violet-500/35 !text-violet-500 hover:!bg-violet-500/25"
+            ? "bg-violet-500/15 border-violet-500/35 text-violet-500 hover:bg-violet-500/25"
             : "bg-(--surface-raised) text-secondary hover:text-(--app-fg)"
         }`}
         style={active ? undefined : { borderColor: "var(--border)" }}
@@ -240,10 +347,12 @@ function LaunchConfigModal({
   const dirty = JSON.stringify(form) !== JSON.stringify({ ...emptyOverrides, ...overrides });
 
   return (
-    <div className="fixed inset-0 scrim flex items-center justify-center p-6 z-40">
-      <div className="modal w-full max-w-lg p-5 max-h-[85vh] overflow-auto">
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="w-full max-w-lg p-5">
         <div className="flex items-center justify-between mb-1">
-          <h2 className="font-semibold text-[15px]">启动配置 · {project.name}</h2>
+          <DialogTitle asChild>
+            <h2 className="font-semibold text-[15px]">启动配置 · {project.name}</h2>
+          </DialogTitle>
           <button onClick={onClose} title="关闭" className="btn-icon">
             <X size={15} strokeWidth={1.75} />
           </button>
@@ -259,22 +368,23 @@ function LaunchConfigModal({
           </div>
         ) : (
           <>
-            <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-profile">
+            <label className="block text-xs text-secondary mb-1.5">
               Spring Profile（当前：{project.profile ?? "跟随 application.yaml"}）
             </label>
-            <select
-              id="lc-profile"
-              value={form.profile ?? ""}
-              onChange={(e) => set("profile", e.target.value || null)}
-              className="field mono p-2 mb-4"
+            <Select
+              value={form.profile ?? "__default__"}
+              onValueChange={(v) => set("profile", v === "__default__" ? null : v)}
             >
-              <option value="">默认（{project.profile ?? "未指定"}）</option>
-              {project.profiles.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="mono mb-4">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__default__">默认（{project.profile ?? "未指定"}）</SelectItem>
+                {project.profiles.map((p) => (
+                  <SelectItem key={p} value={p}>{p}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
             <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-jvm">
               JVM 参数（如 -Xmx1g -Dserver.port=8081）
@@ -298,22 +408,25 @@ function LaunchConfigModal({
               placeholder="--debug --custom-flag=value"
             />
 
-            <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-jdk">
+            <label className="block text-xs text-secondary mb-1.5">
               JDK（项目要求：{project.javaRequired ?? "未声明"}；实际使用：{project.javaVersion ?? "自动"}）
             </label>
-            <select
-              id="lc-jdk"
-              value={form.jdkMajor ?? ""}
-              onChange={(e) => set("jdkMajor", e.target.value ? Number(e.target.value) : null)}
-              className="field mono p-2 mb-1"
+            <Select
+              value={form.jdkMajor ? String(form.jdkMajor) : "__auto__"}
+              onValueChange={(v) => set("jdkMajor", v === "__auto__" ? null : Number(v))}
             >
-              <option value="">自动匹配（{project.javaRequired ?? "最新可用"}）</option>
-              {(jdk?.jdks ?? []).map((j) => (
-                <option key={j.home} value={j.version.major}>
-                  Java {j.version.major} — {j.vendor}（{j.home}）
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="mono mb-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__auto__">自动匹配（{project.javaRequired ?? "最新可用"}）</SelectItem>
+                {(jdk?.jdks ?? []).map((j) => (
+                  <SelectItem key={j.home} value={String(j.version.major)}>
+                    Java {j.version.major} — {j.vendor}（{j.home}）
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {jdk?.issue && (
               <p className="text-[11px] text-amber-500 mb-4 flex items-start gap-1">
                 <AlertTriangle size={12} className="shrink-0 mt-0.5" />
@@ -364,8 +477,8 @@ function LaunchConfigModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -377,24 +490,39 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true,
   );
+  const [view, setView] = useState<"projects" | "yunxiao">("projects");
   const [tab, setTab] = useState<"backend" | "frontend">("backend");
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const [procQuery, setProcQuery] = useState("");
   const [procSort, setProcSort] = useState<"cpu" | "mem" | "pid">("cpu");
   const searchRef = useRef<HTMLInputElement>(null);
-  const logRef = useRef<HTMLPreElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const trendsRef = useRef<Record<string, TrendState>>({});
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [groups, setGroups] = useState<GroupInfo[]>([]);
   const [procs, setProcs] = useState<JavaProc[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [pageRefreshing, setPageRefreshing] = useState(false);
+  const [lastRefreshAt, setLastRefreshAt] = useState<number | null>(null);
+  const yunxiaoRefreshRef = useRef<((silent?: boolean) => Promise<boolean>) | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [stoppingAll, setStoppingAll] = useState(false);
   const [groupBusy, setGroupBusy] = useState<string | null>(null);
   const [buildingPath, setBuildingPath] = useState<string | null>(null);
   const [installingPath, setInstallingPath] = useState<string | null>(null);
   const [logProject, setLogProject] = useState<ProjectInfo | null>(null);
-  const [logs, setLogs] = useState("");
+  const [logs, setLogs] = useState<LogResult>({
+    text: "",
+    totalLines: 0,
+    errorCount: 0,
+    warnCount: 0,
+  });
+  const [logLevel, setLogLevel] = useState<"all" | "error" | "warn">("all");
+  const [logKeyword, setLogKeyword] = useState("");
+  const [showLineNumbers, setShowLineNumbers] = useState(true);
+  const [followLog, setFollowLog] = useState(true);
   const [showProcs, setShowProcs] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
@@ -409,11 +537,20 @@ export default function App() {
     groups: [],
     notifyOnExit: true,
     longRunHours: 24,
+    yunxiaoToken: null,
+    yunxiaoOrgId: "",
+    yunxiaoSpaceId: "",
   });
+  const [appVersion, setAppVersion] = useState("");
+  const [updateInfo, setUpdateInfo] = useState<ReleaseInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
+  const [yunxiaoInfo, setYunxiaoInfo] = useState<YunxiaoStatus | null>(null);
+  const [yunxiaoTokenDraft, setYunxiaoTokenDraft] = useState("");
   const [rootsText, setRootsText] = useState("");
   const bootedRef = useRef(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     try {
       const [list, javaProcs] = await Promise.all([
         api.listProjects(showAll),
@@ -424,12 +561,65 @@ export default function App() {
       setLogProject((prev) =>
         prev ? list.find((p) => p.path === prev.path) ?? prev : null,
       );
+      // 每次刷新追加一个资源采样点，保留最近 5 分钟并累计本次运行的峰值
+      const nowMs = Date.now();
+      const trends = trendsRef.current;
+      for (const p of list) {
+        if (!p.running && !p.installing && !p.building) continue;
+        const prev = trends[p.path];
+        const startedAt = p.startedAt ?? null;
+        const reset = !prev || (startedAt != null && prev.startedAt !== startedAt);
+        const samples = reset
+          ? [{ t: nowMs, cpu: p.cpu, memMb: p.memMb }]
+          : [...prev.samples, { t: nowMs, cpu: p.cpu, memMb: p.memMb }]
+              .filter((s) => nowMs - s.t <= TREND_WINDOW_MS)
+              .slice(-TREND_MAX_SAMPLES);
+        trends[p.path] = {
+          startedAt,
+          samples,
+          cpuPeak: Math.max(reset ? 0 : prev.cpuPeak, p.cpu),
+          memPeak: Math.max(reset ? 0 : prev.memPeak, p.memMb),
+        };
+      }
+      return true;
     } catch (e) {
       toast.error("刷新失败：" + errText(e));
+      return false;
     } finally {
       setLoading(false);
     }
   }, [showAll]);
+
+  const registerYunxiaoRefresh = useCallback(
+    (fn: ((silent?: boolean) => Promise<boolean>) | null) => {
+      yunxiaoRefreshRef.current = fn;
+    },
+    [],
+  );
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    setPageRefreshing(true);
+    const started = Date.now();
+    try {
+      const results = await Promise.all([
+        refresh(),
+        view === "yunxiao" && yunxiaoRefreshRef.current
+          ? yunxiaoRefreshRef.current(true)
+          : Promise.resolve(true),
+      ]);
+      if (results.every(Boolean)) {
+        setLastRefreshAt(Date.now());
+        toast.success(view === "yunxiao" ? "已刷新云效任务" : "已刷新项目与进程");
+      }
+    } finally {
+      // 即使本地刷新很快，也保留短暂转动反馈，避免点击后「毫无反应」
+      const elapsed = Date.now() - started;
+      if (elapsed < 400) await new Promise((r) => setTimeout(r, 400 - elapsed));
+      setRefreshing(false);
+      setPageRefreshing(false);
+    }
+  };
 
   const refreshGroups = useCallback(async () => {
     try {
@@ -450,6 +640,127 @@ export default function App() {
     const timer = setInterval(() => void refreshGroups(), 8000);
     return () => clearInterval(timer);
   }, [refreshGroups]);
+
+  const checkUpdate = useCallback(async (manual = false) => {
+    const current = await api.appVersion();
+    setAppVersion(current);
+    if (!manual) {
+      let cached: { version?: string; ts?: number } = {};
+      try {
+        cached = JSON.parse(localStorage.getItem(UPDATE_CACHE_KEY) || "{}");
+      } catch {
+        cached = {};
+      }
+      // 换版本后立即重新检查，避免旧缓存挡住新版本的更新提示
+      if (
+        cached.version === current &&
+        Date.now() - (cached.ts ?? 0) < 6 * 3600 * 1000
+      ) {
+        return;
+      }
+    }
+    setCheckingUpdate(true);
+    try {
+      const [platform, res] = await Promise.all([
+        api.appPlatform(),
+        fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } }),
+      ]);
+      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+      const releases = (await res.json()) as {
+        tag_name?: string;
+        html_url?: string;
+        body?: string;
+        assets?: { name?: string; browser_download_url?: string }[];
+      }[];
+      const release = releases.find((r) => UPDATE_TAG.test(r.tag_name ?? ""));
+      localStorage.setItem(
+        UPDATE_CACHE_KEY,
+        JSON.stringify({ version: current, ts: Date.now() }),
+      );
+      if (!release?.tag_name) {
+        if (manual) toast.info("暂无已发布的桌面端版本");
+        return;
+      }
+      const version = release.tag_name
+        .replace(/^(?:yankongtai|qitingtai)-v/i, "")
+        .replace(/^v/i, "");
+      if (compareVersions(version, current) > 0) {
+        const ext = platform === "windows" ? ".exe" : ".dmg";
+        const candidates = (release.assets ?? []).filter(
+          (a) =>
+            a.name?.toLowerCase().endsWith(ext) && Boolean(a.browser_download_url),
+        );
+        // macOS 优先 universal，其次按芯片架构选；Windows 取 x64 setup
+        const asset =
+          candidates.find((a) => a.name?.toLowerCase().includes("universal")) ??
+          candidates.find((a) =>
+            platform === "windows"
+              ? a.name?.toLowerCase().includes("x64")
+              : a.name?.toLowerCase().includes("aarch64"),
+          ) ??
+          candidates[0];
+        const info: ReleaseInfo = {
+          version,
+          url:
+            release.html_url ??
+            "https://github.com/zardlove1991/zard-plugin-marketplace/releases",
+          downloadUrl: asset?.browser_download_url ?? null,
+          notes: (release.body ?? "").trim().slice(0, 500),
+        };
+        setUpdateInfo(info);
+        toast.info(`发现新版本 ${version}`, {
+          description: manual ? undefined : "点击顶部更新图标即可一键升级",
+        });
+      } else {
+        setUpdateInfo(null);
+        if (manual) toast.success(`当前已是最新版本 ${current}`);
+      }
+    } catch (e) {
+      if (manual) toast.error("检查更新失败：" + errText(e));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void api.appVersion().then(setAppVersion).catch(() => {});
+    void checkUpdate(false);
+  }, [checkUpdate]);
+
+  useEffect(() => {
+    let disposed = false;
+    let dispose: (() => void) | undefined;
+    void listen<UpdateProgress>("update-progress", (ev) => {
+      if (disposed) return;
+      setUpdateProgress(ev);
+      if (ev.stage === "error") {
+        toast.error("更新失败：" + ev.message);
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else dispose = fn;
+    });
+    return () => {
+      disposed = true;
+      dispose?.();
+    };
+  }, []);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (!updateInfo?.downloadUrl) return;
+    setUpdateProgress({ stage: "downloading", percent: 0, message: "正在下载更新包…" });
+    try {
+      await api.appInstallUpdate(updateInfo.downloadUrl);
+    } catch (e) {
+      setUpdateProgress(null);
+      toast.error("启动更新失败：" + errText(e));
+    }
+  }, [updateInfo]);
+
+  const updateBusy =
+    updateProgress?.stage === "downloading" ||
+    updateProgress?.stage === "installing" ||
+    updateProgress?.stage === "done";
 
   // 每秒走一次本地时钟，用于运行时长显示（不触发数据刷新）
   useEffect(() => {
@@ -527,7 +838,12 @@ export default function App() {
     try {
       setLogs(await api.getLogs(path, 250, logPath));
     } catch (e) {
-      setLogs("读取日志失败：" + errText(e));
+      setLogs({
+        text: "读取日志失败：" + errText(e),
+        totalLines: 0,
+        errorCount: 0,
+        warnCount: 0,
+      });
     }
   }, []);
 
@@ -538,10 +854,24 @@ export default function App() {
     return () => clearInterval(timer);
   }, [logProject, loadLogs]);
 
+  const visibleLogLines = useMemo(() => {
+    const raw = logs.text ? logs.text.split(/\r?\n/) : [];
+    const offset = Math.max(0, logs.totalLines - raw.length);
+    const kw = logKeyword.trim().toLowerCase();
+    return raw
+      .map((text, i) => ({ text, no: offset + i + 1, level: logLineLevel(text) }))
+      .filter((line) => {
+        if (logLevel === "error" && line.level !== "error") return false;
+        if (logLevel === "warn" && line.level !== "warn") return false;
+        if (kw && !line.text.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+  }, [logs, logLevel, logKeyword]);
+
   useEffect(() => {
     const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [logs, logProject]);
+    if (el && followLog) el.scrollTop = el.scrollHeight;
+  }, [visibleLogLines, followLog, logProject]);
 
   const handleKillProc = async (proc: JavaProc) => {
     if (!window.confirm(`确定结束进程 PID ${proc.pid}？\n${proc.command.slice(0, 160)}`)) return;
@@ -682,16 +1012,22 @@ export default function App() {
     }
   };
 
-  const openSettings = async () => {
+  const openSettings = useCallback(async () => {
     try {
-      const cfg = await api.getConfig();
+      const [cfg, yx] = await Promise.all([api.getConfig(), api.yunxiaoStatus()]);
       setConfig(cfg);
+      setYunxiaoInfo(yx);
+      setYunxiaoTokenDraft(cfg.yunxiaoToken ?? "");
       setRootsText(cfg.scanRoots.join("\n"));
       setShowSettings(true);
     } catch (e) {
       toast.error("读取配置失败：" + errText(e));
     }
-  };
+  }, []);
+
+  const openYunxiaoSettings = useCallback(() => {
+    void openSettings();
+  }, [openSettings]);
 
   const saveSettings = async () => {
     const roots = rootsText
@@ -699,7 +1035,11 @@ export default function App() {
       .map((s) => s.trim())
       .filter(Boolean);
     try {
-      await api.setConfig({ ...config, scanRoots: roots });
+      await api.setConfig({
+        ...config,
+        scanRoots: roots,
+        yunxiaoToken: yunxiaoTokenDraft.trim() || null,
+      });
       toast.success("配置已保存");
       setShowSettings(false);
       void refresh();
@@ -781,35 +1121,68 @@ export default function App() {
 
   return (
     <div className="app-enter min-h-screen px-6 pb-5 max-w-[1400px] mx-auto">
-      <header
-        data-tauri-drag-region
-        className="flex items-center justify-between gap-4 pt-2 pb-4 pl-[88px] border-b"
-        style={{ borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center gap-3">
-          <div
-            className="w-9 h-9 rounded-lg flex items-center justify-center"
-            style={{
-              background: "var(--accent-soft)",
-              border: "1px solid var(--accent-border)",
-              color: "var(--accent)",
-            }}
-          >
-            <Cpu size={19} strokeWidth={1.75} />
+      <header data-tauri-drag-region className="pt-1">
+        {/* macOS Overlay 标题栏红绿灯覆盖区：留空拖动条，让下方标题与正文左对齐 */}
+        <div className="h-7" data-tauri-drag-region />
+        <div
+          className="flex items-center justify-between gap-4 pb-4 border-b"
+          style={{ borderColor: "var(--border)" }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+              style={{
+                background: "var(--accent-soft)",
+                border: "1px solid var(--accent-border)",
+                color: "var(--accent)",
+              }}
+            >
+              <Cpu size={17} strokeWidth={1.75} />
+            </div>
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <h1 className="text-[16px] font-semibold tracking-tight leading-tight shrink-0">研控台</h1>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted tabular-nums whitespace-nowrap">
+                <span
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ background: runningCount > 0 ? "var(--accent)" : "var(--border-strong)" }}
+                />
+                {runningCount} 个运行中 · 共 {projects.length} 个项目
+              </span>
+            </div>
+            {updateInfo && (
+              <button
+                onClick={() => void handleInstallUpdate()}
+                disabled={updateBusy || !updateInfo.downloadUrl}
+                title={
+                  updateBusy
+                    ? updateProgress?.message
+                    : `发现新版本 ${updateInfo.version}，点击一键下载安装`
+                }
+                className="btn py-1 text-[11px] shrink-0"
+                style={{
+                  color: "var(--accent)",
+                  borderColor: "var(--accent-border)",
+                }}
+              >
+                {updateBusy ? (
+                  <RefreshCw size={12} strokeWidth={1.9} className="animate-spin" />
+                ) : (
+                  <Download size={12} strokeWidth={2} />
+                )}
+                {updateBusy
+                  ? updateProgress?.percent !== null && updateProgress?.percent !== undefined
+                    ? `${updateProgress.percent}%`
+                    : "更新中…"
+                  : `v${updateInfo.version} 可更新`}
+              </button>
+            )}
           </div>
-          <div>
-            <h1 className="text-[17px] font-semibold tracking-tight leading-tight">启停台</h1>
-            <p className="text-xs text-muted mt-0.5 tabular-nums">
-              {runningCount} 个运行中 / 共 {projects.length} 个项目
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => void handleStopAll()}
             disabled={stoppingAll}
             title="停止所有运行中的项目（含外部启动的）"
-            className={`btn !border-rose-500/35 !text-rose-500 hover:!bg-rose-500/15 ${runningCount === 0 ? "opacity-50" : ""}`}
+            className={`btn border-rose-500/35 text-rose-500 hover:bg-rose-500/15 ${runningCount === 0 ? "opacity-50" : ""}`}
           >
             <Square size={13} strokeWidth={1.75} className={stoppingAll ? "animate-pulse" : ""} />
             全部停止
@@ -828,8 +1201,22 @@ export default function App() {
             )}
             {THEME_LABEL[themeMode]}
           </button>
-          <button onClick={() => void refresh()} className="btn">
-            <RefreshCw size={14} strokeWidth={1.75} className={loading ? "animate-spin" : ""} /> 刷新
+          <button
+            onClick={() => void handleManualRefresh()}
+            disabled={refreshing}
+            className="btn"
+            title={
+              lastRefreshAt
+                ? `上次刷新 ${new Date(lastRefreshAt).toLocaleTimeString("zh-CN", { hour12: false })}`
+                : "重新扫描项目并刷新进程状态"
+            }
+          >
+            <RefreshCw
+              size={14}
+              strokeWidth={1.75}
+              className={refreshing || loading ? "animate-spin" : ""}
+            />{" "}
+            {refreshing ? "刷新中…" : "刷新"}
           </button>
           <button onClick={() => setShowAdd(true)} className="btn btn-primary">
             <FolderPlus size={14} strokeWidth={1.75} /> 添加项目
@@ -837,10 +1224,57 @@ export default function App() {
           <button onClick={() => void openSettings()} className="btn">
             <Settings size={14} strokeWidth={1.75} /> 设置
           </button>
+          </div>
         </div>
       </header>
+      {pageRefreshing && <div className="refresh-bar" aria-hidden="true" />}
 
       <main className="mt-4">
+        <div className="flex items-center gap-2 mb-4">
+          <div className="flex items-center gap-1 w-fit p-1 rounded-lg surface-raised shrink-0">
+            <button
+              onClick={() => setView("projects")}
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-2 whitespace-nowrap transition-colors ${
+                view === "projects"
+                  ? "surface text-(--app-fg) shadow-sm"
+                  : "text-secondary hover:text-(--app-fg)"
+              }`}
+            >
+              <Cpu size={14} strokeWidth={1.75} />
+              项目管理
+            </button>
+            <button
+              onClick={() => setView("yunxiao")}
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-2 whitespace-nowrap transition-colors ${
+                view === "yunxiao"
+                  ? "surface text-(--app-fg) shadow-sm"
+                  : "text-secondary hover:text-(--app-fg)"
+              }`}
+            >
+              <ClipboardList size={14} strokeWidth={1.75} />
+              云效任务
+            </button>
+          </div>
+          <div className="ml-auto text-[11px] text-muted tabular-nums whitespace-nowrap">
+            {pageRefreshing ? (
+              <span className="inline-flex items-center gap-1.5" style={{ color: "var(--accent)" }}>
+                <RefreshCw size={12} strokeWidth={1.75} className="animate-spin" /> 正在刷新…
+              </span>
+            ) : lastRefreshAt ? (
+              `上次刷新 ${new Date(lastRefreshAt).toLocaleTimeString("zh-CN", { hour12: false })}`
+            ) : null}
+          </div>
+        </div>
+
+        <div className="relative">
+          <div className={view === "yunxiao" ? "" : "view-hidden"}>
+            <YunxiaoPanel
+              onOpenSettings={openYunxiaoSettings}
+              onRegisterRefresh={registerYunxiaoRefresh}
+              onRefreshingChange={setPageRefreshing}
+            />
+          </div>
+          <div className={view === "projects" ? "" : "view-hidden"}>
         {groups.length > 0 && (
           <div className="flex items-center gap-2 mb-3 flex-wrap">
             <Layers size={13} strokeWidth={1.75} className="text-muted shrink-0" />
@@ -966,7 +1400,7 @@ export default function App() {
                 ? `没有匹配「${query.trim()}」的项目`
                 : tab === "backend"
                   ? "未发现 Java 项目"
-                  : "未发现 Vue 项目"}
+                  : "未发现可启动项目"}
             </div>
             <div className="text-xs text-muted mt-1.5">
               可在「设置」中调整扫描目录，或手动添加项目路径。
@@ -976,12 +1410,12 @@ export default function App() {
           <div className="panel overflow-hidden">
             <table className="w-full table-fixed text-sm">
               <colgroup>
-                <col className="w-[24%]" />
-                <col className="w-[21%]" />
+                <col className="w-[22%]" />
+                <col className="w-[19%]" />
                 <col className="w-[6%]" />
-                <col className="w-[20%]" />
-                <col className="w-[12%]" />
-                <col className="w-[17%]" />
+                <col className="w-[21%]" />
+                <col className="w-[10%]" />
+                <col className="w-[22%]" />
               </colgroup>
               <thead
                 className="text-[11px] font-medium tracking-wide text-muted"
@@ -994,7 +1428,7 @@ export default function App() {
                   <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">状态</th>
                   <th
                     className="text-right px-4 py-2.5 font-medium whitespace-nowrap"
-                    title="近几秒实时 CPU 占用，超过 100% 表示多核并行"
+                    title="上方绿线为 CPU、下方蓝线为内存，展示最近 5 分钟趋势；CPU 超过 100% 表示多核并行"
                   >
                     CPU / 内存
                   </th>
@@ -1002,11 +1436,26 @@ export default function App() {
                 </tr>
               </thead>
               <tbody className="table-divide">
-                {loading && visibleProjects.length === 0 ? (
-                  [0, 1, 2].map((i) => (
+                {(loading && visibleProjects.length === 0) || refreshing ? (
+                  [0, 1, 2, 3, 4].map((i) => (
                     <tr key={i}>
-                      <td className="px-4 py-3.5" colSpan={6}>
-                        <div className="h-4 rounded bg-(--surface-raised) animate-pulse" style={{ width: `${68 - i * 9}%` }} />
+                      <td className="px-4 py-3">
+                        <div className="skeleton h-4" style={{ width: `${72 - i * 7}%` }} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skeleton h-3.5 w-[85%]" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skeleton h-3.5 w-8" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skeleton h-3.5 w-16" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="skeleton h-3.5 w-20 ml-auto" />
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="skeleton h-6 w-28 ml-auto" />
                       </td>
                     </tr>
                   ))
@@ -1045,7 +1494,7 @@ export default function App() {
                             }`}
                             style={p.build !== "vue" ? { borderColor: "var(--border)" } : undefined}
                           >
-                            {p.build}
+                            {p.framework || p.build}
                           </span>
                           {p.repoModuleCount > 1 && !p.bootModule && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-(--surface-raised) text-muted border" style={{ borderColor: "var(--border)" }} title="非主启动模块">
@@ -1146,7 +1595,7 @@ export default function App() {
                                 <span
                                   className="text-[10px] px-1 rounded bg-(--surface-raised) text-muted border"
                                   style={{ borderColor: "var(--border)" }}
-                                  title="该进程不是启停台启动的（IDE / 终端 / AI）"
+                                  title="该进程不是研控台启动的（IDE / 终端 / AI）"
                                 >
                                   外部
                                 </span>
@@ -1169,19 +1618,48 @@ export default function App() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right mono text-xs text-secondary whitespace-nowrap">
-                        {p.installing || p.building || p.running
-                          ? `${p.cpu.toFixed(1)}% / ${formatMem(p.memMb)}`
-                          : "—"}
+                        {(() => {
+                          if (!p.installing && !p.building && !p.running) return "—";
+                          const trend = trendsRef.current[p.path];
+                          const samples = trend?.samples ?? [];
+                          const cpuValues = samples.map((s) => s.cpu);
+                          const memValues = samples.map((s) => s.memMb);
+                          const avg = (xs: number[]) =>
+                            xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+                          const cpuPeak = Math.max(trend?.cpuPeak ?? 0, p.cpu);
+                          const memPeak = Math.max(trend?.memPeak ?? 0, p.memMb);
+                          const tip = [
+                            `近 5 分钟趋势（${samples.length} 次采样）`,
+                            `CPU 当前 ${p.cpu.toFixed(1)}% · 窗口峰值 ${(cpuValues.length ? Math.max(...cpuValues) : p.cpu).toFixed(1)}% · 均值 ${avg(cpuValues).toFixed(1)}% · 运行峰值 ${cpuPeak.toFixed(1)}%`,
+                            `内存 当前 ${formatMem(p.memMb)} · 窗口峰值 ${formatMem(memValues.length ? Math.max(...memValues) : p.memMb)} · 均值 ${formatMem(avg(memValues))} · 运行峰值 ${formatMem(memPeak)}`,
+                          ].join("\n");
+                          return (
+                            <div className="inline-flex items-center justify-end gap-2" title={tip}>
+                              <div className="flex flex-col gap-0.5">
+                                <Sparkline values={cpuValues} color="var(--chart-cpu)" dim={!p.running} />
+                                <Sparkline values={memValues} color="var(--chart-mem)" dim={!p.running} />
+                              </div>
+                              <div className="text-right leading-tight">
+                                <div className="text-(--app-fg)">
+                                  {p.cpu.toFixed(1)}% / {formatMem(p.memMb)}
+                                </div>
+                                <div className="text-[10px] text-muted">
+                                  峰 {cpuPeak.toFixed(0)}% / {formatMem(memPeak)}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             disabled={busy === p.path || p.building || p.installing || p.starting}
                             onClick={() => (p.running ? void handleStop(p) : void handleStart(p))}
-                            className={`btn !px-2.5 !py-1.5 shrink-0 ${
+                            className={`btn px-2 py-1.5 shrink-0 text-xs ${
                               p.running
-                                ? "!bg-rose-500/15 !border-rose-500/35 !text-rose-500 hover:!bg-rose-500/25"
-                                : "!bg-(--accent-soft) !border-(--accent-border) !text-(--accent) hover:!bg-emerald-500/25"
+                                ? "bg-rose-500/15 border-rose-500/35 text-rose-500 hover:bg-rose-500/25"
+                                : "bg-(--accent-soft) border-(--accent-border) text-(--accent) hover:bg-emerald-500/25"
                             }`}
                           >
                             {p.running ? <Square size={12} strokeWidth={1.75} /> : <Play size={12} strokeWidth={1.75} />}
@@ -1192,7 +1670,7 @@ export default function App() {
                               disabled={installingPath === p.path || p.installing || busy === p.path}
                               onClick={() => void handleInstallDeps(p)}
                               title={`安装依赖（${p.command.split(" ")[0]} install）`}
-                              className={`btn-icon ${p.depsMissing ? "!bg-sky-500/15 !border-sky-500/35 !text-sky-500" : ""}`}
+                              className={`btn-icon ${p.depsMissing ? "bg-sky-500/15 border-sky-500/35 text-sky-500" : ""}`}
                             >
                               <Package
                                 size={14}
@@ -1209,7 +1687,7 @@ export default function App() {
                                 ? "重启开发服务"
                                 : "重新编译并启动（mvn clean install -DskipTests）"
                             }
-                            className="btn-icon !bg-amber-500/15 !border-amber-500/35 !text-amber-500 hover:!bg-amber-500/25"
+                            className="btn-icon bg-amber-500/15 border-amber-500/35 text-amber-500 hover:bg-amber-500/25"
                           >
                             <Hammer
                               size={14}
@@ -1262,7 +1740,7 @@ export default function App() {
                     value={procQuery}
                     onChange={(e) => setProcQuery(e.target.value)}
                     placeholder="过滤进程 / PID"
-                    className="field w-40 px-2 py-0.5 !text-xs"
+                    className="field w-40 px-2 py-0.5 text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-1">
@@ -1340,31 +1818,33 @@ export default function App() {
             </>
           )}
         </section>
+          </div>
+        </div>
       </main>
 
       {logProject && (
-        <div className="fixed inset-0 scrim flex items-center justify-center p-6 z-40">
-          <div className="modal w-full max-w-4xl h-[75vh] flex flex-col">
+        <Dialog open onOpenChange={(o) => { if (!o) setLogProject(null); }}>
+          <DialogContent className="w-full max-w-4xl h-[75vh] flex flex-col p-0">
             <div
               className="px-4 py-3 flex items-center justify-between"
               style={{ borderBottom: "1px solid var(--border)" }}
             >
               <div>
-                <div className="font-medium text-sm">
+                <DialogTitle className="font-medium text-sm">
                   {logProject.name} /{" "}
                   {logProject.installing
                     ? "依赖安装日志"
                     : logProject.building
                       ? "构建日志"
                       : "运行日志"}
-                </div>
+                </DialogTitle>
                 <div className="mono text-[11px] text-muted mt-0.5">{logProject.logPath ?? "尚无日志"}</div>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
-                  onClick={() => void navigator.clipboard.writeText(logs)}
-                  title="复制日志"
-                  className="btn !px-2.5 !py-1 !text-xs"
+                  onClick={() => void navigator.clipboard.writeText(visibleLogLines.map((l) => l.text).join("\n"))}
+                  title="复制当前过滤后的日志"
+                  className="btn px-2.5 py-1 text-xs"
                 >
                   <Copy size={13} strokeWidth={1.75} /> 复制
                 </button>
@@ -1372,7 +1852,7 @@ export default function App() {
                   onClick={() => logProject.logPath && void api.revealInFinder(logProject.logPath).catch((e) => toast.error("打开失败：" + errText(e)))}
                   disabled={!logProject.logPath}
                   title="在 Finder 中打开日志文件"
-                  className="btn !px-2.5 !py-1 !text-xs"
+                  className="btn px-2.5 py-1 text-xs"
                 >
                   <ExternalLink size={13} strokeWidth={1.75} /> Finder
                 </button>
@@ -1381,14 +1861,101 @@ export default function App() {
                 </button>
               </div>
             </div>
-            <pre
-              ref={logRef}
-              className="mono text-xs text-secondary p-4 overflow-auto flex-1 whitespace-pre-wrap break-all leading-relaxed"
+            <div
+              className="px-4 py-2 flex items-center justify-between gap-3 text-xs flex-wrap"
+              style={{ borderBottom: "1px solid var(--border)" }}
             >
-              {logs || "（暂无日志输出，启动项目后将自动写入）"}
-            </pre>
-          </div>
-        </div>
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    ["all", "全部"],
+                    ["error", "ERROR"],
+                    ["warn", "WARN"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() => setLogLevel(key)}
+                    className={`px-2 py-0.5 rounded-md transition-colors ${
+                      logLevel === key
+                        ? "surface-raised text-(--app-fg)"
+                        : "text-muted hover:text-secondary"
+                    }`}
+                  >
+                    {label}
+                    {key === "error" && logs.errorCount > 0 ? ` (${logs.errorCount})` : ""}
+                    {key === "warn" && logs.warnCount > 0 ? ` (${logs.warnCount})` : ""}
+                  </button>
+                ))}
+                <span className="text-[11px] text-muted ml-1 tabular-nums">
+                  显示 {visibleLogLines.length} / {logs.totalLines} 行
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  value={logKeyword}
+                  onChange={(e) => setLogKeyword(e.target.value)}
+                  placeholder="过滤关键字（不区分大小写）"
+                  className="field w-44 px-2 py-0.5 text-xs"
+                />
+                <label className="flex items-center gap-1 text-muted cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={showLineNumbers}
+                    onChange={(e) => setShowLineNumbers(e.target.checked)}
+                    className="accent-(--accent-solid)"
+                  />
+                  行号
+                </label>
+                <label className="flex items-center gap-1 text-muted cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={followLog}
+                    onChange={(e) => setFollowLog(e.target.checked)}
+                    className="accent-(--accent-solid)"
+                  />
+                  自动滚动
+                </label>
+              </div>
+            </div>
+            <div
+              ref={logRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                setFollowLog(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+              }}
+              className="mono text-xs text-secondary overflow-auto flex-1"
+            >
+              {visibleLogLines.length === 0 ? (
+                <div className="p-4 text-muted">
+                  {logs.text ? "没有匹配的日志行" : "（暂无日志输出，启动项目后将自动写入）"}
+                </div>
+              ) : (
+                visibleLogLines.map((line, i) => (
+                  <div
+                    key={`${line.no}-${i}`}
+                    className={`log-line flex items-start gap-2 ${
+                      line.level === "error"
+                        ? "log-line-error"
+                        : line.level === "warn"
+                          ? "log-line-warn"
+                          : line.level === "debug"
+                            ? "log-line-debug"
+                            : ""
+                    }`}
+                  >
+                    {showLineNumbers && (
+                      <span className="w-10 shrink-0 text-right text-[10px] text-muted select-none">
+                        {line.no}
+                      </span>
+                    )}
+                    <span className="whitespace-pre-wrap break-all min-w-0 flex-1">{line.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {configProject && (
@@ -1404,10 +1971,10 @@ export default function App() {
       )}
 
       {showSettings && (
-        <div className="fixed inset-0 scrim flex items-center justify-center p-6 z-40">
-          <div className="modal w-full max-w-xl p-5 max-h-[85vh] overflow-auto">
+        <Dialog open onOpenChange={setShowSettings}>
+          <DialogContent className="w-full max-w-xl p-5">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-[15px]">设置</h2>
+              <DialogTitle className="font-semibold text-[15px]">设置</DialogTitle>
               <button onClick={() => setShowSettings(false)} title="关闭" className="btn-icon">
                 <X size={15} strokeWidth={1.75} />
               </button>
@@ -1505,9 +2072,9 @@ export default function App() {
                     value={draftGroupName}
                     onChange={(e) => setDraftGroupName(e.target.value)}
                     placeholder="新分组名称，如「联调」"
-                    className="field flex-1 min-w-0 px-2 py-1 !text-xs"
+                    className="field flex-1 min-w-0 px-2 py-1 text-xs"
                   />
-                  <button onClick={() => void saveDraftGroup()} className="btn !py-1 !text-xs shrink-0" disabled={!draftGroupName.trim() || draftPaths.length === 0}>
+                  <button onClick={() => void saveDraftGroup()} className="btn py-1 text-xs shrink-0" disabled={!draftGroupName.trim() || draftPaths.length === 0}>
                     保存分组
                   </button>
                 </div>
@@ -1538,6 +2105,157 @@ export default function App() {
               </div>
             </div>
 
+            <div
+              className="mt-5 pt-4 space-y-3"
+              style={{ borderTop: "1px solid var(--border)" }}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-medium">云效任务连接</div>
+                  <div className="text-[11px] text-muted mt-0.5">
+                    留空令牌时自动复用本地云效 MCP 配置，无需网页登录
+                  </div>
+                </div>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-md font-medium ${
+                    yunxiaoInfo?.connected
+                      ? "bg-emerald-500/15 text-emerald-500"
+                      : "bg-amber-500/15 text-amber-500"
+                  }`}
+                >
+                  {yunxiaoInfo?.connected ? `已连接 · ${yunxiaoInfo.userName}` : "未连接"}
+                </span>
+              </div>
+              {yunxiaoInfo && !yunxiaoInfo.connected && (
+                <div className="text-[11px] text-amber-500">{yunxiaoInfo.message}</div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-secondary mb-1" htmlFor="yx-org">
+                    组织 ID
+                  </label>
+                  <input
+                    id="yx-org"
+                    value={config.yunxiaoOrgId}
+                    onChange={(e) => setConfig({ ...config, yunxiaoOrgId: e.target.value })}
+                    placeholder="默认 6326dd9f419338aaa2b12bc7"
+                    className="field mono px-2 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-secondary mb-1" htmlFor="yx-space">
+                    项目 ID
+                  </label>
+                  <input
+                    id="yx-space"
+                    value={config.yunxiaoSpaceId}
+                    onChange={(e) => setConfig({ ...config, yunxiaoSpaceId: e.target.value })}
+                    placeholder="默认 e8d011193c724f237b0d1ef154"
+                    className="field mono px-2 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-secondary mb-1" htmlFor="yx-token">
+                  个人访问令牌（可选，留空自动读取 ~/.codebuddy/mcp.json）
+                </label>
+                <input
+                  id="yx-token"
+                  type="password"
+                  value={yunxiaoTokenDraft}
+                  onChange={(e) => setYunxiaoTokenDraft(e.target.value)}
+                  placeholder={yunxiaoInfo?.tokenSource ? `当前来源：${yunxiaoInfo.tokenSource}` : "YUNXIAO_ACCESS_TOKEN"}
+                  className="field mono px-2 py-1.5 text-xs"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div
+              className="mt-5 pt-4 space-y-2"
+              style={{ borderTop: "1px solid var(--border)" }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-medium">检查更新</div>
+                  <div className="text-[11px] text-muted mt-0.5">
+                    当前版本 {appVersion || "…"} · 从 GitHub Releases 获取桌面端最新版本
+                  </div>
+                </div>
+                <button
+                  onClick={() => void checkUpdate(true)}
+                  disabled={checkingUpdate}
+                  className="btn py-1 text-xs shrink-0"
+                >
+                  <RefreshCw
+                    size={12}
+                    strokeWidth={1.75}
+                    className={checkingUpdate ? "animate-spin" : ""}
+                  />
+                  {checkingUpdate ? "检查中…" : "检查更新"}
+                </button>
+              </div>
+              {updateInfo && (
+                <div className="surface-raised rounded-lg p-2.5 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium" style={{ color: "var(--accent)" }}>
+                      发现新版本 {updateInfo.version}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() =>
+                          void api
+                            .openExternalUrl(updateInfo.url)
+                            .catch((e) => toast.error("打开失败：" + errText(e)))
+                        }
+                        title="打开 Release 页面"
+                        className="btn py-1 text-xs"
+                      >
+                        <ExternalLink size={12} strokeWidth={1.75} />
+                      </button>
+                      <button
+                        onClick={() => void handleInstallUpdate()}
+                        disabled={updateBusy || !updateInfo.downloadUrl}
+                        className="btn btn-primary py-1 text-xs"
+                      >
+                        <Download size={12} strokeWidth={1.75} />
+                        {updateProgress &&
+                        (updateProgress.stage === "downloading" ||
+                          updateProgress.stage === "installing" ||
+                          updateProgress.stage === "done")
+                          ? updateProgress.message
+                          : "一键更新"}
+                      </button>
+                    </div>
+                  </div>
+                  {updateProgress &&
+                    (updateProgress.stage === "downloading" ||
+                      updateProgress.stage === "installing" ||
+                      updateProgress.stage === "done") && (
+                      <div className="space-y-1">
+                        <div
+                          className="h-1 overflow-hidden rounded-full"
+                          style={{ background: "var(--surface-hover)" }}
+                        >
+                          <div
+                            className="h-full transition-all duration-200"
+                            style={{
+                              width: `${updateProgress.percent ?? 100}%`,
+                              background: "var(--accent)",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  {updateInfo.notes && (
+                    <div className="text-[11px] text-secondary whitespace-pre-wrap break-all max-h-24 overflow-auto">
+                      {updateInfo.notes}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setShowSettings(false)} className="btn">
                 取消
@@ -1546,15 +2264,15 @@ export default function App() {
                 保存
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {showAdd && (
-        <div className="fixed inset-0 scrim flex items-center justify-center p-6 z-40">
-          <div className="modal w-full max-w-lg p-5">
+        <Dialog open onOpenChange={setShowAdd}>
+          <DialogContent className="w-full max-w-lg p-5">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-[15px]">添加项目（Java / Vue）</h2>
+              <DialogTitle className="font-semibold text-[15px]">添加项目（Java / 前端）</DialogTitle>
               <button onClick={() => setShowAdd(false)} title="关闭" className="btn-icon">
                 <X size={15} strokeWidth={1.75} />
               </button>
@@ -1584,8 +2302,8 @@ export default function App() {
                 添加
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       <Toaster position="top-center" theme={resolvedTheme} richColors />

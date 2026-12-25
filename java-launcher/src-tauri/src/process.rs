@@ -227,7 +227,7 @@ pub(crate) struct ProcSample {
     pub(crate) is_dev: bool,
 }
 
-/// 命令自身、启停台自身和 IDE 的 jps 调用不参与进程列表。
+/// 命令自身、研控台自身和 IDE 的 jps 调用不参与进程列表。
 fn is_excluded(lower: &str) -> bool {
     lower.contains("ps -axo")
         || lower.contains("get-ciminstance")
@@ -499,7 +499,7 @@ pub fn list_java_procs() -> Vec<JavaProc> {
 /// 结束单个开发进程（只允许结束列表中可识别的 Java / 前端开发进程）。
 pub fn kill_dev_process(pid: u32) -> Result<String, String> {
     if pid <= 1 || pid == std::process::id() {
-        return Err("拒绝结束系统或启停台自身进程".into());
+        return Err("拒绝结束系统或研控台自身进程".into());
     }
     if !list_java_procs().iter().any(|p| p.pid == pid) {
         return Err(format!("PID {pid} 不在可管理的开发进程列表中"));
@@ -732,12 +732,33 @@ pub fn tail_bytes(path: &Path, max_bytes: u64) -> String {
     String::from_utf8_lossy(&read_tail(path, max_bytes)).into_owned()
 }
 
-/// 读取日志末尾最多 max_lines 行。
-pub fn tail_lines(path: &Path, max_lines: usize) -> String {
+/// 读取日志末尾最多 max_lines 行，并顺带统计尾部总行数及 ERROR / WARN 数量。
+pub fn tail_lines_with_stats(path: &Path, max_lines: usize) -> (String, usize, usize, usize) {
     let text = tail_bytes(path, 2 * 1024 * 1024);
     let lines: Vec<&str> = text.lines().collect();
-    let take = max_lines.min(lines.len());
-    lines[lines.len() - take..].join("\n")
+    let total = lines.len();
+    let take = max_lines.min(total);
+    let shown = &lines[total - take..];
+    let mut error_count = 0;
+    let mut warn_count = 0;
+    for line in shown {
+        let upper = line.to_ascii_uppercase();
+        if upper.contains("ERROR")
+            || upper.contains("FATAL")
+            || upper.contains("EXCEPTION")
+            || upper.contains("CAUSED BY")
+        {
+            error_count += 1;
+        } else if upper.contains("WARN") || line.contains("警告") {
+            warn_count += 1;
+        }
+    }
+    (shown.join("\n"), total, error_count, warn_count)
+}
+
+/// 读取日志末尾最多 max_lines 行。
+pub fn tail_lines(path: &Path, max_lines: usize) -> String {
+    tail_lines_with_stats(path, max_lines).0
 }
 
 #[cfg(test)]
@@ -812,6 +833,24 @@ mod tests {
         assert_eq!(cwd.as_deref(), Some(real_tmp.as_path()), "应采集到工作目录");
         assert_eq!(pgid, pid as u32, "测试子进程应是自己的进程组组长");
         assert!(is_dev, "命令行含 vite，应识别为开发进程");
+    }
+
+    #[test]
+    fn tail_lines_counts_errors_and_warnings() {
+        let tmp = std::env::temp_dir().join(format!("qitingtai-log-{}", std::process::id()));
+        fs::create_dir_all(&tmp).unwrap();
+        let file = tmp.join("app.log");
+        fs::write(
+            &file,
+            "INFO started\nWARN cache miss\nERROR db failed\nDEBUG tick\njava.lang.RuntimeException: boom\n警告：连接超时\n",
+        )
+        .unwrap();
+        let (text, total, errors, warns) = tail_lines_with_stats(&file, 4);
+        assert_eq!(total, 6);
+        assert_eq!(errors, 2, "ERROR 与 Exception 行都应计入错误");
+        assert_eq!(warns, 1, "仅统计展示窗口内的 WARN");
+        assert_eq!(text.lines().count(), 4);
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[cfg(not(windows))]

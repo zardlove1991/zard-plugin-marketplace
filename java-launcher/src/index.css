@@ -20,6 +20,12 @@
   --accent-solid: #059669;
   --accent-solid-hover: #047857;
   --on-accent: #ffffff;
+  --chart-cpu: #34d399;
+  --chart-mem: #38bdf8;
+  --log-error: #fb7185;
+  --log-error-bg: rgb(251 113 133 / 0.07);
+  --log-warn: #fbbf24;
+  --log-warn-bg: rgb(251 191 36 / 0.06);
   --scrim: rgb(5 8 14 / 0.72);
   --modal-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
   --radius-control: 8px;
@@ -43,6 +49,12 @@
   --accent-solid: #047857;
   --accent-solid-hover: #065f46;
   --on-accent: #ffffff;
+  --chart-cpu: #047857;
+  --chart-mem: #0284c7;
+  --log-error: #e11d48;
+  --log-error-bg: rgb(225 29 72 / 0.06);
+  --log-warn: #b45309;
+  --log-warn-bg: rgb(180 83 9 / 0.06);
   --scrim: rgb(15 23 42 / 0.38);
   --modal-shadow: 0 24px 60px rgb(15 23 42 / 0.14);
 }
@@ -60,7 +72,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 语义化表面与控件：圆角统一为控件 8px / 面板 12px */
+/* 语义化表面与控件：放入 components 层，保证 Tailwind 工具类可覆盖 */
+@layer components {
 .surface {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -165,6 +178,70 @@ body {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   box-shadow: var(--modal-shadow);
+}
+.log-line {
+  border-left: 2px solid transparent;
+  padding: 1px 14px;
+}
+.log-line-error {
+  color: var(--log-error);
+  background: var(--log-error-bg);
+  border-left-color: var(--log-error);
+}
+.log-line-warn {
+  color: var(--log-warn);
+  background: var(--log-warn-bg);
+  border-left-color: var(--log-warn);
+}
+.log-line-debug {
+  color: var(--text-muted);
+}
+.refresh-bar {
+  height: 2px;
+  width: 100%;
+  overflow: hidden;
+  background: var(--accent-soft);
+}
+.refresh-bar::after {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  animation: refresh-sweep 0.9s ease-in-out infinite;
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--surface-hover), transparent);
+  animation: skeleton-shimmer 1.1s ease-in-out infinite;
+}
+/* 隐藏视图保留合成层，切换时不会触发整页重绘白屏 */
+.view-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+}
+
+@keyframes refresh-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+@keyframes skeleton-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
 }
 
 [data-tauri-drag-region] {

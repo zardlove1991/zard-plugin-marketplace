@@ -4,6 +4,7 @@ export interface ProjectInfo {
   repoModuleCount: number;
   name: string;
   build: string;
+  framework: string;
   cwd: string;
   command: string;
   port: number | null;
@@ -36,6 +37,13 @@ export interface ProjectInfo {
   bootModule: boolean;
   modules: string[];
   groupNames: string[];
+}
+
+export interface LogResult {
+  text: string;
+  totalLines: number;
+  errorCount: number;
+  warnCount: number;
 }
 
 export interface JavaProc {
@@ -87,6 +95,77 @@ export interface AppConfig {
   groups: ProjectGroup[];
   notifyOnExit: boolean;
   longRunHours: number;
+  yunxiaoToken: string | null;
+  yunxiaoOrgId: string;
+  yunxiaoSpaceId: string;
+}
+
+export interface YunxiaoField {
+  name: string;
+  value: string;
+}
+
+export interface YunxiaoTask {
+  id: string;
+  serialNumber: string;
+  subject: string;
+  description: string;
+  category: string;
+  workitemType: string;
+  statusId: string;
+  statusName: string;
+  priority: string;
+  productLine: string;
+  sprint: string;
+  actualHours: string;
+  assignee: string;
+  creator: string;
+  gmtCreate: number;
+  gmtModified: number;
+  parentId: string;
+  customFields: YunxiaoField[];
+}
+
+export interface YunxiaoTaskDetail {
+  id: string;
+  serialNumber: string;
+  description: string;
+  formatType: string;
+  parentId: string;
+  parentSerial: string;
+  estimateHours: string;
+  actualHours: string;
+  verifier: string;
+  participants: string[];
+}
+
+export interface YunxiaoEffort {
+  id: string;
+  workitemId: string;
+  hours: number;
+  date: string;
+  description: string;
+  creator: string;
+  gmtCreate: number;
+}
+
+export interface YunxiaoChangeRequest {
+  id: string;
+  title: string;
+  state: string;
+  author: string;
+  repositoryId: string;
+  createdAt: number;
+}
+
+export interface YunxiaoStatus {
+  connected: boolean;
+  tokenSource: string;
+  orgId: string;
+  spaceId: string;
+  userId: string;
+  userName: string;
+  message: string;
 }
 
 export interface InstalledJdk {
@@ -150,11 +229,16 @@ export const api = {
   saveGroup: (name: string, paths: string[]) => invoke<void>("save_group", { name, paths }),
   deleteGroup: (name: string) => invoke<void>("delete_group", { name }),
   getLogs: (path: string, lines = 200, logPath?: string | null) =>
-    invoke<string>("get_logs", { path, lines, logPath }),
+    invoke<LogResult>("get_logs", { path, lines, logPath }),
   killProcess: (pid: number) => invoke<string>("kill_process", { pid }),
   pickProjectDir: () => invoke<string | null>("pick_project_dir"),
   revealInFinder: (path: string) => invoke<void>("reveal_in_finder", { path }),
   openLocalPort: (port: number) => invoke<void>("open_local_port", { port }),
+  openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
+  appVersion: () => invoke<string>("app_version"),
+  appPlatform: () => invoke<string>("app_platform"),
+  appInstallUpdate: (downloadUrl: string) =>
+    invoke<void>("app_install_update", { downloadUrl }),
   getConfig: () => invoke<AppConfig>("get_config"),
   setConfig: (config: AppConfig) => invoke<void>("set_config", { config }),
   setLaunchConfig: (path: string, overrides: LaunchOverrides) =>
@@ -165,4 +249,21 @@ export const api = {
   setTheme: (mode: "system" | "light" | "dark") => invoke<void>("set_theme", { mode }),
   splashReady: () => invoke<void>("splash_ready"),
   showMainWindow: () => invoke<void>("show_main_window"),
+  yunxiaoStatus: () => invoke<YunxiaoStatus>("yunxiao_status"),
+  yunxiaoListTasks: (includeDone = false, scope: "assigned" | "created" | "related" = "assigned") =>
+    invoke<YunxiaoTask[]>("yunxiao_list_tasks", { includeDone, scope }),
+  yunxiaoGetTaskDetail: (id: string) =>
+    invoke<YunxiaoTaskDetail>("yunxiao_get_task_detail", { id }),
+  yunxiaoListEffortRecords: (id: string) =>
+    invoke<YunxiaoEffort[]>("yunxiao_list_effort_records", { id }),
+  yunxiaoListMyEfforts: (startDate: string, endDate: string) =>
+    invoke<YunxiaoEffort[]>("yunxiao_list_my_efforts", { startDate, endDate }),
+  yunxiaoListMyChangeRequests: () =>
+    invoke<YunxiaoChangeRequest[]>("yunxiao_list_my_change_requests"),
+  yunxiaoUpdateStatus: (id: string, statusId: string) =>
+    invoke<void>("yunxiao_update_status", { id, statusId }),
+  yunxiaoAddEffort: (id: string, hours: number, date: string, description?: string) =>
+    invoke<void>("yunxiao_add_effort", { id, hours, date, description }),
+  yunxiaoAddComment: (id: string, content: string) =>
+    invoke<void>("yunxiao_add_comment", { id, content }),
 };
