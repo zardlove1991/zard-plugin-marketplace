@@ -20,6 +20,8 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Child;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -1235,6 +1237,175 @@ fn reveal_in_finder(path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 只更新默认编辑器，不触碰扫描目录等其他配置，也不触发重新扫描。
+#[tauri::command]
+fn set_editor(editor: Option<String>, state: State<'_, AppState>) -> Result<(), String> {
+    let value = editor.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let mut cfg = state.config.lock().unwrap().clone();
+    cfg.editor = value;
+    ConfigStore::new(&data_dir()).save(&cfg)?;
+    *state.config.lock().unwrap() = cfg;
+    Ok(())
+}
+
+/// 用指定编辑器打开项目目录；留空或 default 时交给系统默认程序。
+#[tauri::command]
+fn open_in_editor(
+    path: String,
+    editor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let dir = PathBuf::from(&path);
+    if !dir.is_dir() {
+        return Err(format!("目录不存在：{path}"));
+    }
+    let chosen = editor
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            state
+                .config
+                .lock()
+                .unwrap()
+                .editor
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+        })
+        .unwrap_or_else(|| "default".into());
+    launch_editor(&dir, chosen.trim())
+}
+
+#[cfg(target_os = "macos")]
+fn launch_editor(dir: &Path, editor: &str) -> Result<(), String> {
+    let app = match editor.to_ascii_lowercase().as_str() {
+        "default" => {
+            return process::command("open")
+                .arg(dir)
+                .status()
+                .map(|_| ())
+                .map_err(|e| format!("打开目录失败: {e}"));
+        }
+        "cursor" => "Cursor",
+        "vscode" => "Visual Studio Code",
+        "idea" => "IntelliJ IDEA",
+        "webstorm" => "WebStorm",
+        "sublime" => "Sublime Text",
+        _ => {
+            let custom = Path::new(editor);
+            if custom.is_absolute() && custom.is_file() {
+                return process::command(custom)
+                    .arg(dir)
+                    .status()
+                    .map(|_| ())
+                    .map_err(|e| format!("打开编辑器失败: {e}"));
+            }
+            editor
+        }
+    };
+    process::command("open")
+        .args(["-a", app])
+        .arg(dir)
+        .status()
+        .map(|_| ())
+        .map_err(|e| format!("打开 {app} 失败: {e}"))
+}
+
+#[cfg(target_os = "windows")]
+fn launch_editor(dir: &Path, editor: &str) -> Result<(), String> {
+    let key = editor.to_ascii_lowercase();
+    if key == "default" {
+        return process::command("explorer")
+            .arg(dir)
+            .status()
+            .map(|_| ())
+            .map_err(|e| format!("打开资源管理器失败: {e}"));
+    }
+    let custom = Path::new(editor);
+    if custom.is_absolute() && custom.is_file() {
+        return process::command(custom)
+            .arg(dir)
+            .status()
+            .map(|_| ())
+            .map_err(|e| format!("打开编辑器失败: {e}"));
+    }
+    let local = std::env::var("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| process::home_dir().join("AppData/Local"));
+    let (names, extra): (&[&str], Vec<PathBuf>) = match key.as_str() {
+        "cursor" => (
+            &["cursor", "cursor.cmd", "cursor.exe"],
+            vec![local.join("Programs/cursor/Cursor.exe")],
+        ),
+        "vscode" => (
+            &["code", "code.cmd", "code.exe"],
+            vec![
+                local.join("Programs/Microsoft VS Code/Code.exe"),
+                PathBuf::from("C:\\Program Files\\Microsoft VS Code\\Code.exe"),
+            ],
+        ),
+        "idea" => (
+            &["idea64", "idea64.exe", "idea", "idea.cmd"],
+            vec![local.join("Programs/JetBrains/IntelliJ IDEA/bin/idea64.exe")],
+        ),
+        "webstorm" => (
+            &["webstorm64", "webstorm64.exe", "webstorm", "webstorm.cmd"],
+            vec![local.join("Programs/JetBrains/WebStorm/bin/webstorm64.exe")],
+        ),
+        "sublime" => (
+            &["subl", "subl.exe", "sublime_text"],
+            vec![PathBuf::from("C:\\Program Files\\Sublime Text\\sublime_text.exe")],
+        ),
+        _ => (&[], Vec::new()),
+    };
+    let path_env = process::base_path();
+    for name in names {
+        if let Ok(bin) = process::resolve_bin_with_path(name, path_env) {
+            let mut cmd = process::win_impl::build_command(&bin, &[dir.to_string_lossy().into_owned()]);
+            cmd.creation_flags(process::CREATE_NO_WINDOW);
+            return cmd
+                .status()
+                .map(|_| ())
+                .map_err(|e| format!("打开 {name} 失败: {e}"));
+        }
+    }
+    for bin in extra {
+        if bin.is_file() {
+            return process::command(&bin)
+                .arg(dir)
+                .status()
+                .map(|_| ())
+                .map_err(|e| format!("打开编辑器失败: {e}"));
+        }
+    }
+    // 自定义命令名交给 start 按 PATH / 文件关联解析
+    process::command("cmd")
+        .args(["/C", "start", "", editor])
+        .arg(dir)
+        .status()
+        .map(|_| ())
+        .map_err(|e| format!("打开 {editor} 失败: {e}"))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn launch_editor(dir: &Path, editor: &str) -> Result<(), String> {
+    let prog = match editor.to_ascii_lowercase().as_str() {
+        "default" => "xdg-open",
+        "cursor" => "cursor",
+        "vscode" => "code",
+        "idea" => "idea",
+        "webstorm" => "webstorm",
+        "sublime" => "subl",
+        _ => editor,
+    };
+    process::command(prog)
+        .arg(dir)
+        .status()
+        .map(|_| ())
+        .map_err(|e| format!("打开 {prog} 失败: {e}"))
+}
+
 /// 同步原生窗口外观：system 时跟随系统深浅色。
 #[tauri::command]
 fn set_theme(mode: String, app: tauri::AppHandle) -> Result<(), String> {
@@ -1578,6 +1749,7 @@ fn main() {
             get_logs,
             get_config,
             set_config,
+            set_editor,
             set_launch_config,
             list_jdks,
             set_env_mode,
@@ -1586,6 +1758,7 @@ fn main() {
             kill_process,
             pick_project_dir,
             reveal_in_finder,
+            open_in_editor,
             open_local_port,
             open_external_url,
             app_version,

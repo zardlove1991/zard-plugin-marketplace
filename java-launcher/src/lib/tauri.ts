@@ -101,6 +101,7 @@ export interface AppConfig {
   jenkinsUrl: string | null;
   jenkinsUsername: string | null;
   jenkinsToken: string | null;
+  editor: string | null;
 }
 
 export interface YunxiaoField {
@@ -273,6 +274,8 @@ export const api = {
   killProcess: (pid: number) => invoke<string>("kill_process", { pid }),
   pickProjectDir: () => invoke<string | null>("pick_project_dir"),
   revealInFinder: (path: string) => invoke<void>("reveal_in_finder", { path }),
+  openInEditor: (path: string, editor?: string | null) =>
+    invoke<void>("open_in_editor", { path, editor }),
   openLocalPort: (port: number) => invoke<void>("open_local_port", { port }),
   openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
   appVersion: () => invoke<string>("app_version"),
@@ -281,6 +284,7 @@ export const api = {
     invoke<void>("app_install_update", { downloadUrl }),
   getConfig: () => invoke<AppConfig>("get_config"),
   setConfig: (config: AppConfig) => invoke<void>("set_config", { cfg: config }),
+  setEditor: (editor: string | null) => invoke<void>("set_editor", { editor }),
   setLaunchConfig: (path: string, overrides: LaunchOverrides) =>
     invoke<void>("set_launch_config", { path, overrides }),
   listJdks: (path: string) => invoke<JavaRuntime>("list_jdks", { path }),

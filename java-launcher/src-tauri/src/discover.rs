@@ -83,6 +83,67 @@ fn has_boot_run_task(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// HarmonyOS / OpenHarmony 工程使用 hvigor / ohpm，不是 Java/Gradle 项目。
+fn is_harmonyos_dir(dir: &Path) -> bool {
+    [
+        "build-profile.json5",
+        "oh-package.json5",
+        "hvigorfile.ts",
+        "hvigorfile.js",
+    ]
+    .iter()
+    .any(|name| dir.join(name).is_file())
+}
+
+/// Gradle 脚本是否声明了 Java / Kotlin JVM / Spring Boot 插件。
+/// 仅凭存在 build.gradle 不能判定为 Java 项目：HarmonyOS 等示例仓库也带 Gradle 脚本。
+fn has_java_gradle_plugin(text: &str) -> bool {
+    const TOKENS: &[&str] = &[
+        "org.springframework.boot",
+        "bootRun",
+        "id 'java'",
+        "id \"java\"",
+        "id(\"java\")",
+        "id 'java-library'",
+        "id \"java-library\"",
+        "id(\"java-library\")",
+        "apply plugin: 'java'",
+        "apply plugin: \"java\"",
+        "apply plugin: 'java-library'",
+        "apply plugin: \"java-library\"",
+        "org.jetbrains.kotlin.jvm",
+        "kotlin(\"jvm\")",
+    ];
+    TOKENS.iter().any(|token| text.contains(token))
+}
+
+fn is_java_gradle_root(dir: &Path) -> bool {
+    if gradle_file(dir)
+        .and_then(|p| fs::read_to_string(p).ok())
+        .is_some_and(|t| has_java_gradle_plugin(&t))
+    {
+        return true;
+    }
+    // 多模块根可能把插件声明放在子模块里，检查一层子目录
+    if dir.join("settings.gradle").is_file() || dir.join("settings.gradle.kts").is_file() {
+        if let Ok(entries) = fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let child = entry.path();
+                if !child.is_dir() || is_harmonyos_dir(&child) {
+                    continue;
+                }
+                if gradle_file(&child)
+                    .and_then(|p| fs::read_to_string(p).ok())
+                    .is_some_and(|t| has_java_gradle_plugin(&t))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 fn package_json(root: &Path) -> Option<serde_json::Value> {
     fs::read_to_string(root.join("package.json"))
         .ok()
@@ -140,10 +201,13 @@ fn detect_framework(json: &serde_json::Value) -> Option<&'static str> {
 }
 
 fn is_build_root(dir: &Path) -> Option<&'static str> {
+    if is_harmonyos_dir(dir) {
+        return None;
+    }
     if dir.join("pom.xml").is_file() {
         return Some("maven");
     }
-    if gradle_file(dir).is_some() {
+    if is_java_gradle_root(dir) {
         return Some("gradle");
     }
     let pkg = dir.join("package.json");
@@ -234,6 +298,9 @@ fn walk(dir: &Path, depth: u32, max_depth: u32, out: &mut Vec<PathBuf>) {
         }
         let path = entry.path();
         if path.is_dir() {
+            if is_harmonyos_dir(&path) {
+                continue;
+            }
             // 找到构建根后不再往下递归，避免把仓库内部的子模块当成独立项目
             if is_build_root(&path).is_some() {
                 out.push(path.clone());
@@ -275,6 +342,7 @@ fn module_dirs(root: &Path, build: &str) -> Vec<PathBuf> {
                         let n = n.to_string_lossy();
                         n.starts_with('.') || SKIP_DIRS.contains(&n.as_ref())
                     })
+                    && !is_harmonyos_dir(&p)
         })
         .collect();
     children.sort();
@@ -870,6 +938,40 @@ mod tests {
             assert!(p.name.starts_with("tiejiantou-api/"), "多模块名字应带仓库前缀：{}", p.name);
             assert!(p.command.contains("mvn spring-boot:run"), "{}", p.command);
         }
+    }
+
+    #[test]
+    fn skips_harmonyos_and_non_java_gradle_samples() {
+        let base = std::env::temp_dir().join(format!("yankongtai-harmonyos-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        // HarmonyOS 工程：带 build-profile.json5 + build.gradle
+        let ohos = base.join("harmonyos/samples/AIFunctionSet");
+        fs::create_dir_all(ohos.join("entry/src/main")).unwrap();
+        fs::write(ohos.join("build-profile.json5"), "{}").unwrap();
+        fs::write(ohos.join("build.gradle"), "apply plugin: 'com.ohos.agna'").unwrap();
+        fs::write(ohos.join("entry/build.gradle"), "apply plugin: 'com.ohos.agna'").unwrap();
+        // 只有 Gradle 脚本、没有 Java / Spring Boot 插件的示例
+        let fake = base.join("harmonyos/samples/AbilityConnection");
+        fs::create_dir_all(fake.join("src/main")).unwrap();
+        fs::write(fake.join("build.gradle"), "// sample build script").unwrap();
+        // 真正的 Spring Boot Gradle 项目
+        let real = base.join("work/demo-api");
+        fs::create_dir_all(real.join("src/main")).unwrap();
+        fs::write(
+            real.join("build.gradle"),
+            "plugins { id 'org.springframework.boot' version '3.2.0' }",
+        )
+        .unwrap();
+
+        let found = discover(&[base.to_string_lossy().into_owned()], &[]);
+        assert_eq!(
+            found.len(),
+            1,
+            "只应识别真正的 Java Gradle 项目：{:?}",
+            found.iter().map(|p| &p.path).collect::<Vec<_>>()
+        );
+        assert!(found[0].path.ends_with("demo-api"));
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

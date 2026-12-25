@@ -52,6 +52,8 @@ pub struct StoredConfig {
     pub jenkins_url: Option<String>,
     pub jenkins_username: Option<String>,
     pub jenkins_token: Option<String>,
+    /// 打开项目目录使用的编辑器：default / cursor / vscode / idea / webstorm / sublime，或自定义可执行文件路径
+    pub editor: Option<String>,
 }
 
 impl Default for StoredConfig {
@@ -71,6 +73,7 @@ impl Default for StoredConfig {
             jenkins_url: None,
             jenkins_username: None,
             jenkins_token: None,
+            editor: None,
         }
     }
 }

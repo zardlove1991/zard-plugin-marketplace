@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Code2,
   Copy,
   Cpu,
   Download,
@@ -484,6 +485,16 @@ function LaunchConfigModal({
   );
 }
 
+const EDITOR_OPTIONS = [
+  { value: "default", label: "系统默认（Finder / 资源管理器）" },
+  { value: "cursor", label: "Cursor" },
+  { value: "vscode", label: "VS Code" },
+  { value: "idea", label: "IntelliJ IDEA" },
+  { value: "webstorm", label: "WebStorm" },
+  { value: "sublime", label: "Sublime Text" },
+  { value: "custom", label: "自定义…" },
+];
+
 export default function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem("qitingtai-theme");
@@ -537,6 +548,9 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [addPath, setAddPath] = useState("");
   const [configProject, setConfigProject] = useState<ProjectInfo | null>(null);
+  const [editorTarget, setEditorTarget] = useState<ProjectInfo | null>(null);
+  const [editorChoice, setEditorChoice] = useState("default");
+  const [editorCustom, setEditorCustom] = useState("");
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [config, setConfig] = useState<AppConfig>({
     scanRoots: [],
@@ -552,6 +566,7 @@ export default function App() {
     jenkinsUrl: null,
     jenkinsUsername: null,
     jenkinsToken: null,
+    editor: null,
   });
   const [appVersion, setAppVersion] = useState("");
   const [updateInfo, setUpdateInfo] = useState<ReleaseInfo | null>(null);
@@ -652,6 +667,10 @@ export default function App() {
     } catch {
       // 分组信息是辅助展示，失败不打扰
     }
+  }, []);
+
+  useEffect(() => {
+    void api.getConfig().then(setConfig).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -958,6 +977,58 @@ export default function App() {
     }
   };
 
+  const openEditorPicker = async (p: ProjectInfo) => {
+    let saved = config.editor?.trim() || "default";
+    try {
+      const fresh = await api.getConfig();
+      setConfig(fresh);
+      saved = fresh.editor?.trim() || "default";
+    } catch {
+      // 读取失败时用现有状态兜底
+    }
+    const known = EDITOR_OPTIONS.some((o) => o.value === saved);
+    setEditorTarget(p);
+    setEditorChoice(known ? saved : "custom");
+    setEditorCustom(known ? "" : saved);
+  };
+
+  const handleQuickOpenEditor = async (p: ProjectInfo) => {
+    try {
+      const fresh = await api.getConfig();
+      setConfig(fresh);
+      const value = fresh.editor?.trim() || "default";
+      await api.openInEditor(p.path, value);
+      const label = EDITOR_OPTIONS.find((o) => o.value === value)?.label || value;
+      toast.success(`已用 ${label} 打开 ${p.name}`);
+    } catch (e) {
+      toast.error("打开编辑器失败：" + errText(e));
+    }
+  };
+
+  const handleOpenInEditor = async () => {
+    const target = editorTarget;
+    if (!target) return;
+    const value = editorChoice === "custom" ? editorCustom.trim() : editorChoice;
+    if (!value) {
+      toast.error("请填写自定义编辑器命令或可执行文件路径");
+      return;
+    }
+    try {
+      if (value !== (config.editor?.trim() || "default")) {
+        await api.setEditor(value === "default" ? null : value);
+        setConfig({ ...config, editor: value === "default" ? null : value });
+      }
+      await api.openInEditor(target.path, value);
+      const label = editorChoice === "custom"
+        ? value
+        : EDITOR_OPTIONS.find((o) => o.value === value)?.label || value;
+      toast.success(`已用 ${label} 打开 ${target.name}`);
+      setEditorTarget(null);
+    } catch (e) {
+      toast.error("打开编辑器失败：" + errText(e));
+    }
+  };
+
   const handleStart = async (p: ProjectInfo) => {
     if (p.depsMissing) {
       toast.warning(`${p.name} 尚未安装依赖，请先点右侧「安装依赖」按钮`);
@@ -1134,6 +1205,9 @@ export default function App() {
           : b.cpu - a.cpu,
     );
   const longRunHours = config.longRunHours;
+  const editorLabel = config.editor?.trim()
+    ? EDITOR_OPTIONS.find((o) => o.value === config.editor?.trim())?.label ?? config.editor.trim()
+    : EDITOR_OPTIONS[0].label;
 
   // 编组草稿：勾选项目 + 组名
   const [draftGroupName, setDraftGroupName] = useState("");
@@ -1536,7 +1610,14 @@ export default function App() {
                                   : "bg-(--border-strong)"
                             }`}
                           />
-                          <span className="font-medium text-(--app-fg) truncate" title={p.path}>{p.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => void handleQuickOpenEditor(p)}
+                            title={`点击用 ${editorLabel} 打开（右侧 </> 按钮可切换编辑器）`}
+                            className="font-medium text-(--app-fg) truncate hover:underline hover:text-(--accent) transition-colors cursor-pointer text-left"
+                          >
+                            {p.name}
+                          </button>
                           <span
                             className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
                               p.build === "vue"
@@ -1563,9 +1644,14 @@ export default function App() {
                             </span>
                           ))}
                         </div>
-                        <div className="mono text-[11px] text-muted mt-1 truncate" title={p.path}>
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickOpenEditor(p)}
+                          title={`点击用 ${editorLabel} 打开项目目录`}
+                          className="block w-full text-left mono text-[11px] text-muted mt-1 truncate hover:text-(--accent) hover:underline transition-colors cursor-pointer"
+                        >
                           {p.path}
-                        </div>
+                        </button>
                       </td>
                       <td className="px-4 py-3 mono text-xs text-secondary whitespace-nowrap">
                         <div className="truncate" title={p.command}>{p.command}</div>
@@ -1755,6 +1841,13 @@ export default function App() {
                             className="btn-icon"
                           >
                             <Settings2 size={14} strokeWidth={1.75} />
+                          </button>
+                          <button
+                            onClick={() => void openEditorPicker(p)}
+                            title={`配置默认编辑器（当前：${editorLabel}）`}
+                            className="btn-icon"
+                          >
+                            <Code2 size={14} strokeWidth={1.75} />
                           </button>
                         </div>
                       </td>
@@ -2419,6 +2512,49 @@ export default function App() {
               <button onClick={() => void handleAdd()} className="btn btn-primary">
                 添加
               </button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {editorTarget && (
+        <Dialog open onOpenChange={(open) => !open && setEditorTarget(null)}>
+          <DialogContent className="w-full max-w-md p-5">
+            <div className="flex items-center justify-between mb-4">
+              <DialogTitle className="font-semibold text-[15px]">配置默认编辑器</DialogTitle>
+              <button onClick={() => setEditorTarget(null)} title="关闭" className="btn-icon">
+                <X size={15} strokeWidth={1.75} />
+              </button>
+            </div>
+            <div className="text-xs text-secondary mb-2 truncate" title={editorTarget.path}>
+              {editorTarget.name} · <span className="mono text-muted">{editorTarget.path}</span>
+            </div>
+            <Select value={editorChoice} onValueChange={setEditorChoice}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EDITOR_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {editorChoice === "custom" && (
+              <input
+                value={editorCustom}
+                onChange={(e) => setEditorCustom(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void handleOpenInEditor()}
+                placeholder="如 code / cursor / C:\\Program Files\\...\\Editor.exe"
+                className="field mono w-full p-2 text-xs mt-3"
+                autoFocus
+              />
+            )}
+            <div className="text-[11px] text-muted mt-2">
+              选择会记住为默认编辑器，以后点击项目名即可直接打开；随时可再点右侧按钮更换。
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setEditorTarget(null)} className="btn">取消</button>
+              <button onClick={() => void handleOpenInEditor()} className="btn btn-primary">打开</button>
             </div>
           </DialogContent>
         </Dialog>

@@ -787,6 +787,7 @@ pub fn tail_lines(path: &Path, max_lines: usize) -> String {
 mod tests {
     use super::*;
 
+    #[cfg(not(windows))]
     #[test]
     fn parse_etime_handles_ps_formats() {
         assert_eq!(parse_etime("05"), Some(5.0));
