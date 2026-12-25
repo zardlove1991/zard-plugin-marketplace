@@ -280,7 +280,7 @@ export const api = {
   appInstallUpdate: (downloadUrl: string) =>
     invoke<void>("app_install_update", { downloadUrl }),
   getConfig: () => invoke<AppConfig>("get_config"),
-  setConfig: (config: AppConfig) => invoke<void>("set_config", { config }),
+  setConfig: (config: AppConfig) => invoke<void>("set_config", { cfg: config }),
   setLaunchConfig: (path: string, overrides: LaunchOverrides) =>
     invoke<void>("set_launch_config", { path, overrides }),
   listJdks: (path: string) => invoke<JavaRuntime>("list_jdks", { path }),

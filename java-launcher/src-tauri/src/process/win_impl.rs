@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
 
+use super::command;
 use crate::process::ProcSample;
 
 /// 与 Windows API 的 CREATE_NEW_PROCESS_GROUP 对应，让项目进程成为独立的控制台进程组。
@@ -26,7 +27,7 @@ pub fn collect_samples() -> Vec<ProcSample> {
         "($_.CommandLine -replace '[\\r\\n]', ' ') }",
     ]
     .join(" ");
-    let Ok(out) = Command::new("powershell")
+    let Ok(out) = command("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
         .output()
     else {
@@ -66,7 +67,7 @@ pub fn collect_samples() -> Vec<ProcSample> {
 /// 监听中的 TCP 端口（netstat 输出语言无关，按列结构解析）。
 pub fn listening_ports() -> HashMap<u32, Vec<u16>> {
     let mut map: HashMap<u32, Vec<u16>> = HashMap::new();
-    let Ok(out) = Command::new("netstat")
+    let Ok(out) = command("netstat")
         .args(["-ano", "-p", "TCP"])
         .output()
     else {
@@ -120,7 +121,7 @@ pub fn pid_alive(pid: u32) -> bool {
         return false;
     }
     let needle = pid.to_string();
-    Command::new("tasklist")
+    command("tasklist")
         .args(["/FI", &format!("PID eq {pid}"), "/NH"])
         .output()
         .map(|o| {
@@ -132,7 +133,7 @@ pub fn pid_alive(pid: u32) -> bool {
 }
 
 pub fn terminate_pid(pid: u32, force: bool) -> bool {
-    let mut cmd = Command::new("taskkill");
+    let mut cmd = command("taskkill");
     cmd.args(["/PID", &pid.to_string(), "/T"]);
     if force {
         cmd.arg("/F");
@@ -146,7 +147,7 @@ pub fn process_cmdline(pid: u32) -> String {
     let ps = format!(
         "{UTF8_OUTPUT}(Get-CimInstance Win32_Process -Property CommandLine -Filter \"ProcessId={pid}\").CommandLine"
     );
-    Command::new("powershell")
+    command("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
         .output()
         .ok()
@@ -155,7 +156,7 @@ pub fn process_cmdline(pid: u32) -> String {
 }
 
 pub fn open_url(url: &str) -> Result<(), String> {
-    Command::new("cmd")
+    command("cmd")
         .args(["/C", "start", "", url])
         .status()
         .map_err(|e| format!("打开浏览器失败: {e}"))?;
@@ -163,7 +164,7 @@ pub fn open_url(url: &str) -> Result<(), String> {
 }
 
 pub fn reveal_file(path: &str) -> Result<(), String> {
-    Command::new("explorer")
+    command("explorer")
         .arg(format!("/select,{path}"))
         .status()
         .map_err(|e| format!("打开资源管理器失败: {e}"))?;
@@ -178,7 +179,7 @@ pub fn pick_dir() -> Result<Option<String>, String> {
         "$d.Description = '选择项目根目录'; ",
         "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.SelectedPath } else { '' }"
     );
-    let out = Command::new("powershell")
+    let out = command("powershell")
         .args(["-NoProfile", "-STA", "-Command", ps])
         .output()
         .map_err(|e| format!("无法打开目录选择框: {e}"))?;

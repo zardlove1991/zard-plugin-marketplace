@@ -2,7 +2,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use crate::process::{base_path, home_dir, resolve_bin, PATH_SEP};
 
@@ -310,7 +309,7 @@ fn installed_runtimes() -> Vec<(Version, PathBuf)> {
         let dir = node.parent().map(Path::to_path_buf);
         if let Some(dir) = dir {
             if !list.iter().any(|(_, d)| d == &dir) {
-                if let Ok(out) = Command::new(&node).args(["-v"]).output() {
+                if let Ok(out) = crate::process::command(&node).args(["-v"]).output() {
                     if let Ok(v) = String::from_utf8(out.stdout) {
                         if let Some(ver) = Version::parse(&v) {
                             list.push((ver, dir));
@@ -442,7 +441,7 @@ mod tests {
         let path = effective_path(root).expect("已安装 Node 18");
         let pnpm = crate::process::resolve_bin_with_path("pnpm", &path).expect("应找到 pnpm");
         assert!(pnpm.to_string_lossy().contains("v18.20.8"), "pnpm 应来自 Node 18 目录：{}", pnpm.display());
-        let out = Command::new("sh")
+        let out = std::process::Command::new("sh")
             .args(["-c", "node -v"])
             .env("PATH", &path)
             .output()

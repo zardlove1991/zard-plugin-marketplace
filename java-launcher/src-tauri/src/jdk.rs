@@ -4,7 +4,6 @@
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use crate::process::base_path;
 
@@ -284,7 +283,7 @@ fn probe_java_bin(bin_dir: &Path) -> Option<(JavaVersion, String)> {
     if !java.is_file() {
         return None;
     }
-    let out = Command::new(&java)
+    let out = crate::process::command(&java)
         .arg("-version")
         .env("PATH", base_path().as_str())
         .output()

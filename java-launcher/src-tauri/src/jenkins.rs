@@ -8,7 +8,7 @@ use serde_json::Value;
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 const MAX_LOG_BYTES: usize = 128 * 1024;
 const MAX_LOG_LINES: usize = 300;
@@ -186,7 +186,7 @@ fn resolve_creds(cfg: &StoredConfig) -> Option<Creds> {
 /// 用系统自带 curl 调用 Jenkins REST API：凭据经 stdin 配置传入，不出现在 ps 命令行。
 fn api_get(creds: &Creds, path: &str) -> Result<(u16, String), String> {
     let url = format!("{}{}", creds.url, path);
-    let mut cmd = Command::new("curl");
+    let mut cmd = crate::process::command("curl");
     cmd.arg("-sS")
         .arg("-g")
         .arg("--max-time")
@@ -496,7 +496,7 @@ fn crumb_post(creds: &Creds, path: &str, form: &str) -> Result<(u16, String), St
     let _ = fs::remove_file(&cfg_path);
 
     // 1. 取 crumb（带 cookie jar）
-    let mut crumb_cmd = Command::new("curl");
+    let mut crumb_cmd = crate::process::command("curl");
     crumb_cmd
         .arg("-sS")
         .arg("-g")
@@ -546,7 +546,7 @@ fn crumb_post(creds: &Creds, path: &str, form: &str) -> Result<(u16, String), St
         let _ = fs::set_permissions(&cfg_path, fs::Permissions::from_mode(0o600));
     }
     let url = format!("{}{}", creds.url, path);
-    let result = Command::new("curl")
+    let result = crate::process::command("curl")
         .arg("-sS")
         .arg("-g")
         .arg("--max-time")

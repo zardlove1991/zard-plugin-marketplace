@@ -23,6 +23,21 @@ pub(crate) mod win_impl;
 
 pub const PATH_SEP: char = if cfg!(windows) { ';' } else { ':' };
 
+/// Windows 下创建子进程时不弹出控制台窗口的标志（CREATE_NO_WINDOW）。
+#[cfg(windows)]
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// 构造外部命令的统一入口：Windows 下一律带上 CREATE_NO_WINDOW。
+/// 发布版以 windows 子系统运行、自身没有控制台，直接 spawn powershell / netstat / tasklist /
+/// curl 这类控制台程序时，系统会为它们新建可见的黑框窗口；轮询采集时就会不停闪 cmd 弹窗。
+pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
 pub fn home_dir() -> PathBuf {
     let key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     std::env::var(key)
@@ -93,7 +108,7 @@ pub fn base_path() -> &'static String {
         let mut parts: Vec<String> = Vec::new();
         // GUI 启动的 PATH 可能不含用户 PATH 中后装的 node / pnpm / Maven，读取系统+用户注册表环境变量
         let ps = "([Environment]::GetEnvironmentVariable('Path','User'), [Environment]::GetEnvironmentVariable('Path','Machine')) -join ';'";
-        if let Ok(out) = Command::new("powershell")
+        if let Ok(out) = command("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", ps])
             .output()
         {
@@ -144,7 +159,13 @@ pub fn resolve_bin_with_path(name: &str, path: &str) -> Result<PathBuf, String> 
 
 #[cfg(windows)]
 pub fn resolve_bin_with_path(name: &str, path: &str) -> Result<PathBuf, String> {
-    let exts = ["", ".exe", ".cmd", ".bat"];
+    // nvm 等工具会在同一目录放无扩展名的 POSIX 脚本（如 pnpm）和 pnpm.cmd，
+    // CreateProcess 无法直接执行前者（os error 193），优先找 .exe/.cmd/.bat。
+    let exts: &[&str] = if Path::new(name).extension().is_some() {
+        &[""]
+    } else {
+        &[".exe", ".cmd", ".bat"]
+    };
     for dir in path.split(PATH_SEP) {
         for ext in exts {
             let candidate = Path::new(dir).join(format!("{name}{ext}"));
@@ -608,8 +629,9 @@ pub fn spawn_project(opts: &SpawnOptions<'_>) -> Result<Child, String> {
         .stderr(Stdio::from(log));
     #[cfg(not(windows))]
     cmd.process_group(0);
+    // 独立进程组 + 隐藏控制台窗口：项目进程（含经 cmd /C 启动的 pnpm / mvn）不能弹出黑框
     #[cfg(windows)]
-    cmd.creation_flags(win_impl::CREATE_NEW_PROCESS_GROUP);
+    cmd.creation_flags(win_impl::CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
     cmd.spawn()
         .map_err(|e| format!("启动 {} 失败: {e}", opts.bin.display()))
 }

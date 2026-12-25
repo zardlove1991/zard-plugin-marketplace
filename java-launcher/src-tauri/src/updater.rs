@@ -51,7 +51,7 @@ fn update_dir() -> PathBuf {
 }
 
 fn remote_size(url: &str) -> Option<u64> {
-    let out = Command::new("curl")
+    let out = crate::process::command("curl")
         .args(["-sIL", "--max-time", "20", url])
         .output()
         .ok()?;
@@ -68,7 +68,7 @@ fn remote_size(url: &str) -> Option<u64> {
 fn download(url: &str, dest: &Path, app: &AppHandle) -> Result<(), String> {
     emit(app, "downloading", Some(0), "正在下载更新包…");
     let total = remote_size(url);
-    let mut child = Command::new("curl")
+    let mut child = crate::process::command("curl")
         .args(["-fL", "--retry", "2", "--connect-timeout", "15", "-sS", "-o"])
         .arg(dest)
         .arg(url)

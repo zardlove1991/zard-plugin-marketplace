@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -159,7 +159,7 @@ fn token_from_cc_switch_db(db_path: &Path) -> Option<(String, String)> {
     if !db_path.exists() {
         return None;
     }
-    let out = Command::new("sqlite3")
+    let out = crate::process::command("sqlite3")
         .arg("-readonly")
         .arg(db_path)
         .arg("SELECT server_config FROM mcp_servers WHERE name = 'yunxiao' LIMIT 1")
@@ -211,7 +211,7 @@ fn resolve_token(cfg: &StoredConfig) -> Result<(String, String), String> {
 fn api_request(token: &str, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     let url = format!("{API_BASE}{path}");
     let body_str = body.map(|b| b.to_string());
-    let mut cmd = Command::new("curl");
+    let mut cmd = crate::process::command("curl");
     cmd.arg("-sS")
         .arg("--max-time")
         .arg("25")
