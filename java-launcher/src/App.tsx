@@ -1129,16 +1129,12 @@ export default function App() {
           style={{ borderColor: "var(--border)" }}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-              style={{
-                background: "var(--accent-soft)",
-                border: "1px solid var(--accent-border)",
-                color: "var(--accent)",
-              }}
-            >
-              <Cpu size={17} strokeWidth={1.75} />
-            </div>
+            <img
+              src="/app-icon.png"
+              alt=""
+              className="w-8 h-8 shrink-0"
+              draggable={false}
+            />
             <div className="flex items-baseline gap-2.5 min-w-0">
               <h1 className="text-[16px] font-semibold tracking-tight leading-tight shrink-0">研控台</h1>
               <span className="inline-flex items-center gap-1.5 text-xs text-muted tabular-nums whitespace-nowrap">
