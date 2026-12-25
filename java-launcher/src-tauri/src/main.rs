@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod discover;
+mod jenkins;
 mod jdk;
 mod monitor;
 mod node_version;
@@ -1598,12 +1599,19 @@ fn main() {
             yunxiao::yunxiao_status,
             yunxiao::yunxiao_list_tasks,
             yunxiao::yunxiao_get_task_detail,
+            yunxiao::yunxiao_workitem_file_url,
             yunxiao::yunxiao_list_effort_records,
             yunxiao::yunxiao_list_my_efforts,
             yunxiao::yunxiao_list_my_change_requests,
             yunxiao::yunxiao_update_status,
             yunxiao::yunxiao_add_effort,
             yunxiao::yunxiao_add_comment,
+            jenkins::jenkins_status,
+            jenkins::jenkins_list_jobs,
+            jenkins::jenkins_get_build_log,
+            jenkins::jenkins_trigger_build,
+            jenkins::jenkins_get_param_choices,
+            jenkins::jenkins_open_job,
         ])
         .build(tauri::generate_context!())
         .expect("Tauri 应用初始化失败")

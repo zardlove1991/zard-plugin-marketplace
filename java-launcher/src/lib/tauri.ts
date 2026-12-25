@@ -98,6 +98,9 @@ export interface AppConfig {
   yunxiaoToken: string | null;
   yunxiaoOrgId: string;
   yunxiaoSpaceId: string;
+  jenkinsUrl: string | null;
+  jenkinsUsername: string | null;
+  jenkinsToken: string | null;
 }
 
 export interface YunxiaoField {
@@ -166,6 +169,43 @@ export interface YunxiaoStatus {
   userId: string;
   userName: string;
   message: string;
+}
+
+export interface JenkinsStatus {
+  connected: boolean;
+  url: string;
+  tokenSource: string;
+  message: string;
+  jobCount: number;
+}
+
+export interface JenkinsBuild {
+  number: number;
+  result: string | null;
+  building: boolean;
+  timestamp: number;
+  duration: number;
+  url: string;
+}
+
+export interface JenkinsParam {
+  name: string;
+  paramType: string;
+  defaultValue: string | null;
+  choices: string[];
+  description: string;
+}
+
+export interface JenkinsJob {
+  name: string;
+  url: string;
+  color: string;
+  disabled: boolean;
+  kind: "frontend" | "backend";
+  description: string;
+  parameters: JenkinsParam[];
+  lastBuild: JenkinsBuild | null;
+  builds: JenkinsBuild[];
 }
 
 export interface InstalledJdk {
@@ -254,6 +294,8 @@ export const api = {
     invoke<YunxiaoTask[]>("yunxiao_list_tasks", { includeDone, scope }),
   yunxiaoGetTaskDetail: (id: string) =>
     invoke<YunxiaoTaskDetail>("yunxiao_get_task_detail", { id }),
+  yunxiaoWorkitemFileUrl: (id: string, fileIdentifier: string) =>
+    invoke<string>("yunxiao_workitem_file_url", { id, fileIdentifier }),
   yunxiaoListEffortRecords: (id: string) =>
     invoke<YunxiaoEffort[]>("yunxiao_list_effort_records", { id }),
   yunxiaoListMyEfforts: (startDate: string, endDate: string) =>
@@ -266,4 +308,13 @@ export const api = {
     invoke<void>("yunxiao_add_effort", { id, hours, date, description }),
   yunxiaoAddComment: (id: string, content: string) =>
     invoke<void>("yunxiao_add_comment", { id, content }),
+  jenkinsStatus: () => invoke<JenkinsStatus>("jenkins_status"),
+  jenkinsListJobs: () => invoke<JenkinsJob[]>("jenkins_list_jobs"),
+  jenkinsGetBuildLog: (name: string, number?: number | null) =>
+    invoke<string>("jenkins_get_build_log", { name, number: number ?? null }),
+  jenkinsTriggerBuild: (name: string, params?: Record<string, string>) =>
+    invoke<void>("jenkins_trigger_build", { name, params: params ?? {} }),
+  jenkinsGetParamChoices: (name: string, param: string) =>
+    invoke<string[]>("jenkins_get_param_choices", { name, param }),
+  jenkinsOpenJob: (name: string) => invoke<void>("jenkins_open_job", { name }),
 };

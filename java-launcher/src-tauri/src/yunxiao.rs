@@ -15,8 +15,9 @@ const API_BASE: &str = "https://openapi-rdc.aliyuncs.com";
 const DEFAULT_ORG_ID: &str = "6326dd9f419338aaa2b12bc7";
 const DEFAULT_SPACE_ID: &str = "e8d011193c724f237b0d1ef154";
 
-/// 本组织常见未终结状态：开发中 / 处理中 / 测试中 / 待验收
-const ACTIVE_STATUSES: &str = "142838,100010,100012,4bd9adb7984ecf063aaa9234e8";
+/// 本组织常见未终结状态：待确认 / 待处理 / 重新打开 / 已确认 / 分析中 / 分析完成 /
+/// 设计中 / 设计完成 / 开发中 / 开发完成 / 处理中 / 待测试 / 测试中 / 待验收
+const ACTIVE_STATUSES: &str = "28,100005,30,32,154395,165115,156603,307012,142838,100011,100010,1757acca546775d33587ee0e24,100012,4bd9adb7984ecf063aaa9234e8";
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -483,6 +484,49 @@ pub fn yunxiao_list_tasks(
     Ok(all)
 }
 
+/// 富文本工作项的 description 是含 htmlValue 的 JSON 字符串，取出 HTML 供前端排版。
+fn description_text(item: &Value, format_type: &str) -> String {
+    let raw = str_field(item, "description");
+    if format_type == "RICHTEXT" {
+        serde_json::from_str::<Value>(&raw)
+            .map(|v| str_field(&v, "htmlValue"))
+            .unwrap_or(raw)
+    } else {
+        raw
+    }
+}
+
+/// 把工作项描述里的云效图片链接解析为可直接展示的临时下载地址。
+#[tauri::command]
+pub fn yunxiao_workitem_file_url(
+    id: String,
+    file_identifier: String,
+    state: tauri::State<'_, crate::AppState>,
+) -> Result<String, String> {
+    let cfg = state.config.lock().unwrap().clone();
+    let (token, _) = resolve_token(&cfg)?;
+    let org_id = effective_org_id(&cfg);
+    let file_id = file_identifier.trim();
+    if file_id.is_empty()
+        || !file_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("无效的文件标识".into());
+    }
+    let v = api_request(
+        &token,
+        "GET",
+        &workitems_path(&org_id, &format!("/{id}/files/{file_id}")),
+        None,
+    )?;
+    let url = str_field(&v, "url");
+    if url.is_empty() {
+        return Err("云效未返回文件下载地址".into());
+    }
+    Ok(url)
+}
+
 #[tauri::command]
 pub fn yunxiao_get_task_detail(
     id: String,
@@ -516,11 +560,14 @@ pub fn yunxiao_get_task_detail(
         .map(String::from)
         .unwrap_or_else(|| str_field(item.get("verifier").unwrap_or(&Value::Null), "name"));
 
+    let format_type = str_field(&item, "formatType");
+    let description = description_text(&item, &format_type);
+
     Ok(YunxiaoTaskDetail {
         id: str_field(&item, "id"),
         serial_number: str_field(&item, "serialNumber"),
-        description: str_field(&item, "description"),
-        format_type: str_field(&item, "formatType"),
+        description,
+        format_type,
         parent_id: if parent_id == "EMPTY_VALUE" { String::new() } else { parent_id },
         parent_serial,
         estimate_hours: custom_field(&item, "预计工时汇总"),
@@ -709,7 +756,7 @@ mod tests {
         assert!(created.contains("\"creator\""));
         assert_eq!(filters[0]["format"], "list");
         assert_eq!(filters[1]["fieldIdentifier"], "status");
-        assert_eq!(filters[1]["value"].as_array().unwrap().len(), 4);
+        assert_eq!(filters[1]["value"].as_array().unwrap().len(), 14);
     }
 
     #[test]
@@ -742,6 +789,16 @@ mod tests {
         assert_eq!(token, "pt-codex");
         assert_eq!(source, "Codex MCP 配置");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rich_text_description_extracts_html_value() {
+        let item = json!({
+            "description": r#"{"htmlValue":"<p>目标</p>","jsonMLValue":[]}"#,
+            "formatType": "RICHTEXT"
+        });
+        assert_eq!(description_text(&item, "RICHTEXT"), "<p>目标</p>");
+        assert_eq!(description_text(&item, "MARKDOWN"), item["description"]);
     }
 
     #[test]

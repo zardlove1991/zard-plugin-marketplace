@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   CheckCircle2,
@@ -35,8 +35,18 @@ function errText(e: unknown): string {
 }
 
 const KNOWN_STATUS = [
+  { value: "28", label: "待确认" },
+  { value: "100005", label: "待处理" },
+  { value: "30", label: "重新打开" },
+  { value: "32", label: "已确认" },
+  { value: "154395", label: "分析中" },
+  { value: "165115", label: "分析完成" },
+  { value: "156603", label: "设计中" },
+  { value: "307012", label: "设计完成" },
   { value: "142838", label: "开发中" },
+  { value: "100011", label: "开发完成" },
   { value: "100010", label: "处理中" },
+  { value: "1757acca546775d33587ee0e24", label: "待测试" },
   { value: "100012", label: "测试中" },
   { value: "4bd9adb7984ecf063aaa9234e8", label: "待验收" },
   { value: "100014", label: "已完成" },
@@ -101,13 +111,86 @@ function renderBold(s: string) {
   );
 }
 
-/** 轻量 Markdown 展示：标题、列表、加粗，纯文本渲染不插入 HTML。 */
-function MarkdownView({ text }: { text: string }) {
+function PreviewableImage({ src, alt }: { src: string; alt: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <img
+        src={src}
+        alt={alt}
+        title="点击放大预览"
+        onClick={() => setOpen(true)}
+        className="max-w-full rounded-lg border border-(--border) cursor-zoom-in"
+      />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="w-auto max-w-[96vw] max-h-[96vh] p-2 overflow-hidden bg-transparent border-0 shadow-none">
+          <DialogTitle className="sr-only">{alt || "图片预览"}</DialogTitle>
+          <img
+            src={src}
+            alt={alt}
+            className="max-w-[92vw] max-h-[90vh] object-contain rounded-lg"
+          />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function YunxiaoImage({
+  workitemId,
+  fileIdentifier,
+  alt,
+}: {
+  workitemId: string;
+  fileIdentifier: string;
+  alt: string;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setSrc(null);
+    setFailed(false);
+    api.yunxiaoWorkitemFileUrl(workitemId, fileIdentifier)
+      .then((url) => { if (active) setSrc(url); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [workitemId, fileIdentifier]);
+
+  if (failed) {
+    return <div className="text-xs text-muted">图片加载失败（{alt || fileIdentifier}）</div>;
+  }
+  if (!src) {
+    return <div className="skeleton h-24 rounded-lg" />;
+  }
+  return <PreviewableImage src={src} alt={alt} />;
+}
+
+/** 轻量 Markdown 展示：标题、列表、加粗、云效图片，纯文本渲染不插入 HTML。 */
+function MarkdownView({ text, workitemId }: { text: string; workitemId: string }) {
   return (
     <div className="space-y-1 text-xs text-secondary leading-relaxed">
       {text.split(/\r?\n/).map((raw, i) => {
         const line = raw.trim();
         if (!line) return <div key={i} className="h-1.5" />;
+        const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+        if (image) {
+          const fileIdentifier = image[2].match(/[?&]fileIdentifier=([^&#]+)/)?.[1];
+          return (
+            <div key={i} className="py-1">
+              {fileIdentifier ? (
+                <YunxiaoImage
+                  workitemId={workitemId}
+                  fileIdentifier={decodeURIComponent(fileIdentifier)}
+                  alt={image[1]}
+                />
+              ) : (
+                <PreviewableImage src={image[2]} alt={image[1]} />
+              )}
+            </div>
+          );
+        }
         const heading = line.match(/^(#{1,4})\s+(.*)$/);
         if (heading) {
           return (
@@ -129,6 +212,116 @@ function MarkdownView({ text }: { text: string }) {
       })}
     </div>
   );
+}
+
+const RICH_TEXT_CLASS: Record<string, string> = {
+  article: "",
+  div: "",
+  p: "my-1",
+  ul: "list-disc pl-4 my-1",
+  ol: "list-decimal pl-4 my-1",
+  li: "my-0.5",
+  strong: "font-semibold text-(--app-fg)",
+  b: "font-semibold text-(--app-fg)",
+  em: "italic",
+  i: "italic",
+  u: "underline",
+  s: "line-through",
+  blockquote: "border-l-2 border-(--border) pl-2 my-1",
+  pre: "surface-raised rounded p-2 overflow-auto my-1",
+  code: "mono surface-raised px-1 rounded",
+  h1: "font-semibold text-[13px] text-(--app-fg) mt-1.5",
+  h2: "font-semibold text-[13px] text-(--app-fg) mt-1.5",
+  h3: "font-semibold text-[13px] text-(--app-fg) mt-1.5",
+  h4: "font-semibold text-[13px] text-(--app-fg) mt-1.5",
+  h5: "font-semibold text-[13px] text-(--app-fg) mt-1.5",
+  h6: "font-semibold text-[13px] text-(--app-fg) mt-1.5",
+  table: "w-full border-collapse text-[11px]",
+  thead: "",
+  tbody: "",
+  tfoot: "",
+  tr: "",
+  th: "border border-(--border) px-2 py-1 text-left align-top font-semibold text-(--app-fg) surface-raised",
+  td: "border border-(--border) px-2 py-1 text-left align-top",
+  caption: "text-[11px] text-muted mb-1 text-left",
+};
+
+/** 云效 RICHTEXT（htmlValue）安全渲染：只用白名单标签构造 React 元素，不插入原始 HTML。 */
+function RichTextView({ html, workitemId }: { html: string; workitemId: string }) {
+  const nodes = useMemo(() => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const render = (node: Node, key: string): ReactNode => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+      if (node.nodeType !== Node.ELEMENT_NODE) return null;
+      const el = node as Element;
+      const tag = el.tagName.toLowerCase();
+      const children: ReactNode[] = Array.from(el.childNodes).map((c, i) =>
+        render(c, `${key}-${i}`),
+      );
+      if (tag === "br") return <br key={key} />;
+      if (tag === "hr") return <hr key={key} className="my-2 border-(--border)" />;
+      if (tag === "img") {
+        const src = el.getAttribute("src") || "";
+        const alt = el.getAttribute("alt") || "";
+        const fileIdentifier = src.match(/[?&]fileIdentifier=([^&#]+)/)?.[1];
+        if (fileIdentifier) {
+          return (
+            <YunxiaoImage
+              key={key}
+              workitemId={workitemId}
+              fileIdentifier={decodeURIComponent(fileIdentifier)}
+              alt={alt}
+            />
+          );
+        }
+        return /^https?:\/\//i.test(src) ? <PreviewableImage key={key} src={src} alt={alt} /> : null;
+      }
+      if (tag === "a") {
+        const href = el.getAttribute("href") || "";
+        return /^https?:\/\//i.test(href) ? (
+          <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="text-(--accent) underline">
+            {children}
+          </a>
+        ) : (
+          <span key={key}>{children}</span>
+        );
+      }
+      if (tag === "span") {
+        const style = el.getAttribute("style") || "";
+        let content: ReactNode = children;
+        if (/font-weight\s*:\s*(bold|[6-9]00)/i.test(style)) content = <strong>{content}</strong>;
+        if (/font-style\s*:\s*italic/i.test(style)) content = <em>{content}</em>;
+        if (/text-decoration(-line)?\s*:[^;]*underline/i.test(style)) content = <u>{content}</u>;
+        return <span key={key}>{content}</span>;
+      }
+      if (!(tag in RICH_TEXT_CLASS)) {
+        return <>{children}</>;
+      }
+      if (tag === "table") {
+        return (
+          <div key={key} className="overflow-auto my-1.5">
+            {createElement(tag, { className: RICH_TEXT_CLASS[tag] }, ...children)}
+          </div>
+        );
+      }
+      const props: {
+        key: string;
+        className?: string;
+        colSpan?: number;
+        rowSpan?: number;
+      } = { key, className: RICH_TEXT_CLASS[tag] || undefined };
+      if (tag === "td" || tag === "th") {
+        const colspan = Number(el.getAttribute("colspan"));
+        const rowspan = Number(el.getAttribute("rowspan"));
+        if (colspan > 1) props.colSpan = colspan;
+        if (rowspan > 1) props.rowSpan = rowspan;
+      }
+      return createElement(tag, props, ...children);
+    };
+    return Array.from(doc.body.childNodes).map((n, i) => render(n, `r-${i}`));
+  }, [html, workitemId]);
+
+  return <div className="space-y-1 text-xs text-secondary leading-relaxed">{nodes}</div>;
 }
 
 function TaskDetail({
@@ -271,7 +464,11 @@ function TaskDetail({
               {detailLoading ? (
                 <div className="h-14 rounded bg-(--surface-hover) animate-pulse" />
               ) : detail?.description ? (
-                <MarkdownView text={detail.description} />
+                detail.formatType === "RICHTEXT" ? (
+                  <RichTextView html={detail.description} workitemId={task.id} />
+                ) : (
+                  <MarkdownView text={detail.description} workitemId={task.id} />
+                )
               ) : (
                 <span className="text-xs text-muted">暂无描述</span>
               )}

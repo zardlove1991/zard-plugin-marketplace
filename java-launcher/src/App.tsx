@@ -29,6 +29,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import JenkinsPanel from "./components/JenkinsPanel";
 import YunxiaoPanel from "./components/YunxiaoPanel";
 import {
   Dialog,
@@ -54,6 +55,7 @@ import {
   type LogResult,
   type ProjectInfo,
   type RunEvent,
+  type JenkinsStatus,
   type YunxiaoStatus,
 } from "./lib/tauri";
 
@@ -490,7 +492,7 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true,
   );
-  const [view, setView] = useState<"projects" | "yunxiao">("projects");
+  const [view, setView] = useState<"projects" | "yunxiao" | "builds">("projects");
   const [tab, setTab] = useState<"backend" | "frontend">("backend");
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
@@ -507,6 +509,13 @@ export default function App() {
   const [pageRefreshing, setPageRefreshing] = useState(false);
   const [lastRefreshAt, setLastRefreshAt] = useState<number | null>(null);
   const yunxiaoRefreshRef = useRef<((silent?: boolean) => Promise<boolean>) | null>(null);
+  const jenkinsRefreshRef = useRef<((silent?: boolean) => Promise<boolean>) | null>(null);
+  const registerJenkinsRefresh = useCallback(
+    (fn: ((silent?: boolean) => Promise<boolean>) | null) => {
+      jenkinsRefreshRef.current = fn;
+    },
+    [],
+  );
   const [busy, setBusy] = useState<string | null>(null);
   const [stoppingAll, setStoppingAll] = useState(false);
   const [groupBusy, setGroupBusy] = useState<string | null>(null);
@@ -540,6 +549,9 @@ export default function App() {
     yunxiaoToken: null,
     yunxiaoOrgId: "",
     yunxiaoSpaceId: "",
+    jenkinsUrl: null,
+    jenkinsUsername: null,
+    jenkinsToken: null,
   });
   const [appVersion, setAppVersion] = useState("");
   const [updateInfo, setUpdateInfo] = useState<ReleaseInfo | null>(null);
@@ -547,6 +559,10 @@ export default function App() {
   const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
   const [yunxiaoInfo, setYunxiaoInfo] = useState<YunxiaoStatus | null>(null);
   const [yunxiaoTokenDraft, setYunxiaoTokenDraft] = useState("");
+  const [jenkinsInfo, setJenkinsInfo] = useState<JenkinsStatus | null>(null);
+  const [jenkinsUrlDraft, setJenkinsUrlDraft] = useState("");
+  const [jenkinsUsernameDraft, setJenkinsUsernameDraft] = useState("");
+  const [jenkinsTokenDraft, setJenkinsTokenDraft] = useState("");
   const [rootsText, setRootsText] = useState("");
   const bootedRef = useRef(false);
 
@@ -603,14 +619,23 @@ export default function App() {
     const started = Date.now();
     try {
       const results = await Promise.all([
-        refresh(),
+        view === "projects" ? refresh() : Promise.resolve(true),
         view === "yunxiao" && yunxiaoRefreshRef.current
           ? yunxiaoRefreshRef.current(true)
+          : Promise.resolve(true),
+        view === "builds" && jenkinsRefreshRef.current
+          ? jenkinsRefreshRef.current(true)
           : Promise.resolve(true),
       ]);
       if (results.every(Boolean)) {
         setLastRefreshAt(Date.now());
-        toast.success(view === "yunxiao" ? "已刷新云效任务" : "已刷新项目与进程");
+        toast.success(
+          view === "yunxiao"
+            ? "已刷新云效任务"
+            : view === "builds"
+              ? "已刷新 Jenkins 构建"
+              : "已刷新项目与进程",
+        );
       }
     } finally {
       // 即使本地刷新很快，也保留短暂转动反馈，避免点击后「毫无反应」
@@ -1014,10 +1039,18 @@ export default function App() {
 
   const openSettings = useCallback(async () => {
     try {
-      const [cfg, yx] = await Promise.all([api.getConfig(), api.yunxiaoStatus()]);
+      const [cfg, yx, jk] = await Promise.all([
+        api.getConfig(),
+        api.yunxiaoStatus(),
+        api.jenkinsStatus(),
+      ]);
       setConfig(cfg);
       setYunxiaoInfo(yx);
       setYunxiaoTokenDraft(cfg.yunxiaoToken ?? "");
+      setJenkinsInfo(jk);
+      setJenkinsUrlDraft(cfg.jenkinsUrl ?? "");
+      setJenkinsUsernameDraft(cfg.jenkinsUsername ?? "");
+      setJenkinsTokenDraft("");
       setRootsText(cfg.scanRoots.join("\n"));
       setShowSettings(true);
     } catch (e) {
@@ -1039,10 +1072,14 @@ export default function App() {
         ...config,
         scanRoots: roots,
         yunxiaoToken: yunxiaoTokenDraft.trim() || null,
+        jenkinsUrl: jenkinsUrlDraft.trim() || null,
+        jenkinsUsername: jenkinsUsernameDraft.trim() || null,
+        jenkinsToken: jenkinsTokenDraft.trim() || null,
       });
       toast.success("配置已保存");
       setShowSettings(false);
       void refresh();
+      if (view === "builds") void jenkinsRefreshRef.current?.(true);
     } catch (e) {
       toast.error("保存失败：" + errText(e));
     }
@@ -1250,6 +1287,17 @@ export default function App() {
               <ClipboardList size={14} strokeWidth={1.75} />
               云效任务
             </button>
+            <button
+              onClick={() => setView("builds")}
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-2 whitespace-nowrap transition-colors ${
+                view === "builds"
+                  ? "surface text-(--app-fg) shadow-sm"
+                  : "text-secondary hover:text-(--app-fg)"
+              }`}
+            >
+              <Hammer size={14} strokeWidth={1.75} />
+              构建
+            </button>
           </div>
           <div className="ml-auto text-[11px] text-muted tabular-nums whitespace-nowrap">
             {pageRefreshing ? (
@@ -1267,6 +1315,13 @@ export default function App() {
             <YunxiaoPanel
               onOpenSettings={openYunxiaoSettings}
               onRegisterRefresh={registerYunxiaoRefresh}
+              onRefreshingChange={setPageRefreshing}
+            />
+          </div>
+          <div className={view === "builds" ? "" : "view-hidden"}>
+            <JenkinsPanel
+              onOpenSettings={openSettings}
+              onRegisterRefresh={registerJenkinsRefresh}
               onRefreshingChange={setPageRefreshing}
             />
           </div>
@@ -2161,6 +2216,73 @@ export default function App() {
                   value={yunxiaoTokenDraft}
                   onChange={(e) => setYunxiaoTokenDraft(e.target.value)}
                   placeholder={yunxiaoInfo?.tokenSource ? `当前来源：${yunxiaoInfo.tokenSource}` : "YUNXIAO_ACCESS_TOKEN"}
+                  className="field mono px-2 py-1.5 text-xs"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div
+              className="mt-5 pt-4 space-y-3"
+              style={{ borderTop: "1px solid var(--border)" }}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-medium">Jenkins 构建连接</div>
+                  <div className="text-[11px] text-muted mt-0.5">
+                    留空时自动复用 ~/.codebuddy/mcp.json 中的 Jenkins MCP 配置
+                  </div>
+                </div>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-md font-medium ${
+                    jenkinsInfo?.connected
+                      ? "bg-emerald-500/15 text-emerald-500"
+                      : "bg-amber-500/15 text-amber-500"
+                  }`}
+                >
+                  {jenkinsInfo?.connected ? `已连接 · ${jenkinsInfo.jobCount} Job` : "未连接"}
+                </span>
+              </div>
+              {jenkinsInfo && !jenkinsInfo.connected && (
+                <div className="text-[11px] text-amber-500">{jenkinsInfo.message}</div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-secondary mb-1" htmlFor="jk-url">
+                    Jenkins 地址
+                  </label>
+                  <input
+                    id="jk-url"
+                    value={jenkinsUrlDraft}
+                    onChange={(e) => setJenkinsUrlDraft(e.target.value)}
+                    placeholder={jenkinsInfo?.url || "http://116.62.12.108:18080"}
+                    className="field mono px-2 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-secondary mb-1" htmlFor="jk-user">
+                    用户名
+                  </label>
+                  <input
+                    id="jk-user"
+                    value={jenkinsUsernameDraft}
+                    onChange={(e) => setJenkinsUsernameDraft(e.target.value)}
+                    placeholder="留空自动读取"
+                    className="field mono px-2 py-1.5 text-xs"
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-secondary mb-1" htmlFor="jk-token">
+                  API Token（可选，留空自动读取 MCP 配置）
+                </label>
+                <input
+                  id="jk-token"
+                  type="password"
+                  value={jenkinsTokenDraft}
+                  onChange={(e) => setJenkinsTokenDraft(e.target.value)}
+                  placeholder={jenkinsInfo?.tokenSource ? `当前来源：${jenkinsInfo.tokenSource}` : "Jenkins API Token"}
                   className="field mono px-2 py-1.5 text-xs"
                   autoComplete="off"
                 />

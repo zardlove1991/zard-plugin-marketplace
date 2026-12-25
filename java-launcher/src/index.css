@@ -223,15 +223,9 @@ body {
   background: linear-gradient(90deg, transparent, var(--surface-hover), transparent);
   animation: skeleton-shimmer 1.1s ease-in-out infinite;
 }
-/* 隐藏视图保留合成层，切换时不会触发整页重绘白屏 */
+/* 隐藏视图保留挂载（数据预加载），但不参与布局，避免撑长页面滚动条 */
 .view-hidden {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  opacity: 0;
-  pointer-events: none;
-  z-index: -1;
+  display: none;
 }
 }
 

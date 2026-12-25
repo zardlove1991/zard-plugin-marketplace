@@ -48,6 +48,10 @@ pub struct StoredConfig {
     pub yunxiao_org_id: String,
     /// 云效项目 ID
     pub yunxiao_space_id: String,
+    /// Jenkins 连接覆盖；留空时自动读取本地 Jenkins MCP 配置
+    pub jenkins_url: Option<String>,
+    pub jenkins_username: Option<String>,
+    pub jenkins_token: Option<String>,
 }
 
 impl Default for StoredConfig {
@@ -64,6 +68,9 @@ impl Default for StoredConfig {
             yunxiao_token: None,
             yunxiao_org_id: String::new(),
             yunxiao_space_id: String::new(),
+            jenkins_url: None,
+            jenkins_username: None,
+            jenkins_token: None,
         }
     }
 }
