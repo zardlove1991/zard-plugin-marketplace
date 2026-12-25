@@ -1,4 +1,4 @@
-//! 扫描本机 Java 项目（Maven / Gradle）并推断启动模块与端口。
+//! 扫描本机 Java / 前端项目，推断每个可启动模块的启动命令、端口与配置。
 
 use serde::Serialize;
 use std::fs;
@@ -29,7 +29,12 @@ const SKIP_DIRS: &[&str] = &[
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscoveredProject {
+    /// 模块目录（唯一标识；仓库有多个模块时各不相同）
     pub path: String,
+    /// 仓库根目录（pom / package.json 所在），同仓库的所有模块相同
+    pub project_root: String,
+    /// 仓库下可启动模块总数；>1 时模块名带仓库前缀展示
+    pub repo_module_count: usize,
     pub name: String,
     pub build: String,
     pub cwd: String,
@@ -37,15 +42,48 @@ pub struct DiscoveredProject {
     pub bin: String,
     pub args: Vec<String>,
     pub port: Option<u16>,
+    /// 仓库根下按字母序的可启动模块路径
+    pub modules: Vec<String>,
+    /// 该模块是否带 spring-boot 插件（Maven）或 bootRun 任务（Gradle）
+    pub boot_module: bool,
+    /// Spring profile 列表（来自 application-{profile}.yml）
+    pub profiles: Vec<String>,
+    /// application.yaml 里 spring.profiles.active 的默认值
+    pub default_profile: Option<String>,
     pub env_modes: Vec<String>,
     pub default_mode: Option<String>,
+}
+
+fn pom_text(dir: &Path) -> Option<String> {
+    fs::read_to_string(dir.join("pom.xml")).ok()
+}
+
+fn gradle_file(dir: &Path) -> Option<PathBuf> {
+    for name in ["build.gradle", "build.gradle.kts"] {
+        let p = dir.join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn has_spring_boot_plugin(pom: &str) -> bool {
+    pom.contains("spring-boot-maven-plugin")
+}
+
+fn has_boot_run_task(dir: &Path) -> bool {
+    gradle_file(dir)
+        .and_then(|p| fs::read_to_string(p).ok())
+        .map(|t| t.contains("org.springframework.boot") || t.contains("bootRun"))
+        .unwrap_or(false)
 }
 
 fn is_build_root(dir: &Path) -> Option<&'static str> {
     if dir.join("pom.xml").is_file() {
         return Some("maven");
     }
-    if dir.join("build.gradle").is_file() || dir.join("build.gradle.kts").is_file() {
+    if gradle_file(dir).is_some() {
         return Some("gradle");
     }
     let pkg = dir.join("package.json");
@@ -127,118 +165,120 @@ fn walk(dir: &Path, depth: u32, max_depth: u32, out: &mut Vec<PathBuf>) {
         }
         let path = entry.path();
         if path.is_dir() {
+            // 找到构建根后不再往下递归，避免把仓库内部的子模块当成独立项目
             if is_build_root(&path).is_some() {
                 out.push(path.clone());
-            }
-            // 找到构建根后不再往下递归，避免把子模块当成独立项目
-            if is_build_root(&path).is_none() {
+            } else {
                 walk(&path, depth + 1, max_depth, out);
             }
         }
     }
 }
 
-fn pick_module_cwd(root: &Path, build: &str) -> Option<PathBuf> {
+/// 仓库根下的可启动模块：带 src/main 且自身有构建文件，或（Maven 父 pom packaging=pom 时）有 src/main 的子目录。
+fn module_dirs(root: &Path, build: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let root_pom = if build == "maven" { pom_text(root) } else { None };
+    let root_is_aggregator = root_pom
+        .as_deref()
+        .is_some_and(|t| t.contains("<packaging>pom</packaging>"));
     if has_main_sources(root) {
-        return Some(root.to_path_buf());
-    }
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    let Ok(entries) = fs::read_dir(root) else {
-        return None;
-    };
-    // Maven 多模块常见形态：模块子目录里还有 pom.xml 或 src/main
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        let name = entry.file_name();
-        let name = name.to_string_lossy().to_string();
-        if name.starts_with('.') || SKIP_DIRS.contains(&name.as_str()) {
-            continue;
-        }
-        if has_main_sources(&path) && (is_build_root(&path).is_some() || build == "maven") {
-            candidates.push(path);
-        }
-    }
-    // 优先 server / app / boot / web 这类入口模块
-    candidates.sort_by(|a, b| {
-        let score = |p: &Path| -> u8 {
-            let n = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-            if n.contains("server") || n.contains("boot") {
-                0
-            } else if n.contains("app") || n.contains("web") || n.contains("api") {
-                1
-            } else {
-                2
-            }
+        let boot = match build {
+            "maven" => root_pom.as_deref().is_some_and(has_spring_boot_plugin),
+            "gradle" => has_boot_run_task(root),
+            _ => false,
         };
-        score(a).cmp(&score(b)).then_with(|| a.cmp(b))
-    });
-    candidates.into_iter().next()
+        if !root_is_aggregator || boot {
+            out.push(root.to_path_buf());
+        }
+    }
+    let Ok(entries) = fs::read_dir(root) else {
+        return out;
+    };
+    let mut children: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_dir()
+                && !p
+                    .file_name()
+                    .is_some_and(|n| {
+                        let n = n.to_string_lossy();
+                        n.starts_with('.') || SKIP_DIRS.contains(&n.as_ref())
+                    })
+        })
+        .collect();
+    children.sort();
+    for child in children {
+        if !has_main_sources(&child) {
+            continue;
+        }
+        match build {
+            "maven" => {
+                // 子目录有自己的 pom 才算 Maven 模块
+                if pom_text(&child).is_some() {
+                    out.push(child);
+                }
+            }
+            "gradle" => {
+                if gradle_file(&child).is_some() || has_boot_run_task(&child) {
+                    out.push(child);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
-fn detect_port(root: &Path, cwd: &Path) -> Option<u16> {
-    let res_dirs = [cwd.join("src/main/resources"), root.join("src/main/resources")];
-    for dir in res_dirs {
-        let Ok(entries) = fs::read_dir(&dir) else {
+/// application{.yaml,.yml,.properties}[-profile] 里的 server 端口；优先看选中 profile 的文件。
+fn detect_port(cwd: &Path, profile: Option<&str>) -> Option<u16> {
+    let dir = cwd.join("src/main/resources");
+    let files = list_config_files(&dir);
+    let order = |name: &str| -> u8 {
+        let stem = name
+            .trim_start_matches("application")
+            .trim_start_matches('-');
+        match profile {
+            Some(p) if stem == p => 0,
+            _ if stem.contains("test") => 1,
+            _ if stem.is_empty() => 2,
+            _ => 3,
+        }
+    };
+    let mut sorted = files;
+    sorted.sort_by_key(|f| order(&f.file_name().unwrap_or_default().to_string_lossy()));
+    for file in sorted {
+        let Ok(text) = fs::read_to_string(&file) else {
             continue;
         };
-        let mut files: Vec<PathBuf> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.is_file()
-                    && (p.extension().is_some_and(|e| e == "yaml" || e == "yml")
-                        || p.file_name().is_some_and(|n| n == "application.properties"))
-            })
-            .collect();
-        // 优先 test profile（tiejiantou-api 默认激活 test）
-        files.sort_by(|a, b| {
-            let rank = |p: &Path| -> u8 {
-                let n = p.file_name().unwrap_or_default().to_string_lossy();
-                if n.contains("test") {
-                    0
-                } else if n == "application.yaml" || n == "application.yml" {
-                    1
-                } else {
-                    2
-                }
-            };
-            rank(a).cmp(&rank(b))
-        });
-        for file in files {
-            let Ok(text) = fs::read_to_string(&file) else {
+        let mut in_server = false;
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('#') || trimmed.is_empty() {
                 continue;
-            };
-            let mut in_server = false;
-            for line in text.lines() {
-                let trimmed = line.trim();
-                if trimmed.starts_with('#') || trimmed.is_empty() {
-                    continue;
-                }
-                if trimmed == "server:" || trimmed.starts_with("server: ") {
-                    in_server = true;
-                    if let Some(rest) = trimmed.strip_prefix("server:") {
-                        if let Some(port) = parse_port(rest) {
-                            return Some(port);
-                        }
-                    }
-                    continue;
-                }
-                if !line.starts_with(' ') && !line.starts_with('\t') {
-                    in_server = false;
-                }
-                if let Some(rest) = trimmed.strip_prefix("server.port") {
+            }
+            if trimmed == "server:" || trimmed.starts_with("server: ") {
+                in_server = true;
+                if let Some(rest) = trimmed.strip_prefix("server:") {
                     if let Some(port) = parse_port(rest) {
                         return Some(port);
                     }
                 }
-                if in_server {
-                    if let Some(rest) = trimmed.strip_prefix("port:") {
-                        if let Some(port) = parse_port(rest) {
-                            return Some(port);
-                        }
+                continue;
+            }
+            if !line.starts_with(' ') && !line.starts_with('\t') {
+                in_server = false;
+            }
+            if let Some(rest) = trimmed.strip_prefix("server.port") {
+                if let Some(port) = parse_port(rest) {
+                    return Some(port);
+                }
+            }
+            if in_server {
+                if let Some(rest) = trimmed.strip_prefix("port:") {
+                    if let Some(port) = parse_port(rest) {
+                        return Some(port);
                     }
                 }
             }
@@ -247,10 +287,72 @@ fn detect_port(root: &Path, cwd: &Path) -> Option<u16> {
     None
 }
 
+fn list_config_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && (p.extension().is_some_and(|e| e == "yaml" || e == "yml")
+                    || p.file_name().is_some_and(|n| n == "application.properties"))
+        })
+        .filter(|p| {
+            let n = p.file_name().unwrap_or_default().to_string_lossy();
+            n.starts_with("application")
+        })
+        .collect();
+    files.sort();
+    files
+}
+
 fn parse_port(rest: &str) -> Option<u16> {
     let rest = rest.trim_start_matches([':', '=', ' ', '\t']);
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
     digits.parse().ok().filter(|p| *p > 0)
+}
+
+/// Spring profile 列表：application-{profile}.yml / .yaml / .properties。
+fn detect_profiles(cwd: &Path) -> Vec<String> {
+    let dir = cwd.join("src/main/resources");
+    list_config_files(&dir)
+        .iter()
+        .filter_map(|p| {
+            let name = p.file_name()?.to_string_lossy();
+            let name = name.strip_prefix("application")?;
+            let name = name.strip_suffix(".yaml").or_else(|| name.strip_suffix(".yml")).or_else(|| name.strip_suffix(".properties"))?;
+            name.strip_prefix('-').map(str::to_string)
+        })
+        .filter(|p| !p.is_empty())
+        .collect()
+}
+
+/// application.yaml 里 spring.profiles.active 的值。
+fn detect_default_profile(cwd: &Path) -> Option<String> {
+    let dir = cwd.join("src/main/resources");
+    let text = fs::read_to_string(dir.join("application.yaml"))
+        .or_else(|_| fs::read_to_string(dir.join("application.yml")))
+        .or_else(|_| fs::read_to_string(dir.join("application.properties")))
+        .ok()?;
+    // yaml: "active: test"；properties: "spring.profiles.active=test"
+    if let Some(idx) = text.find("active") {
+        let rest = text[idx..].split('\n').next().unwrap_or("");
+        if let Some((_, v)) = rest.split_once(':') {
+            let v = v.split('#').next().unwrap_or("").trim();
+            if !v.is_empty() {
+                return Some(v.to_string());
+            }
+        }
+    }
+    text.lines().find_map(|l| {
+        l.trim()
+            .strip_prefix("spring.profiles.active")
+            .and_then(|r| r.strip_prefix('='))
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    })
 }
 
 /// 扫描项目根目录的 .env.<mode> 文件，返回可选环境名（如 test / prod）。
@@ -310,100 +412,211 @@ pub fn vue_mode_command(bin: &str, mode: &str) -> (String, Vec<String>, String) 
     }
 }
 
+/// Java 模块的启动三件套（bin / args / 展示命令）。
+fn java_launch(build: &str, root: &Path, profile: Option<&str>, jvm_args: Option<&str>, prog_args: Option<&str>) -> (String, Vec<String>, String) {
+    let wrapper_name = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
+    let (bin, mut args) = match build {
+        "maven" => ("mvn".to_string(), vec!["spring-boot:run".to_string()]),
+        _ => {
+            if root.join(wrapper_name).is_file() {
+                (wrapper_name.to_string(), vec!["bootRun".to_string()])
+            } else {
+                ("gradle".to_string(), vec!["bootRun".to_string()])
+            }
+        }
+    };
+    let extra = |flag: &str, val: &str| {
+        if build == "maven" {
+            format!("-D{flag}={val}")
+        } else {
+            format!("-P{flag}={val}")
+        }
+    };
+    if let Some(p) = profile {
+        args.push(extra("spring.profiles.active", p));
+    }
+    // Gradle 的 bootRun 参数通过 --args 传；Maven 用 -Dspring-boot.run.arguments
+    if let Some(pa) = prog_args {
+        if !pa.trim().is_empty() {
+            match build {
+                "maven" => args.push(format!("-Dspring-boot.run.arguments={pa}")),
+                _ => args.push(format!("--args='{pa}'")),
+            }
+        }
+    }
+    if let Some(jvm) = jvm_args {
+        if !jvm.trim().is_empty() && build == "maven" {
+            args.push(format!("-Dspring-boot.run.jvmArguments={jvm}"));
+        }
+    }
+    let display = format!("{} {}", bin, args.join(" "));
+    (bin, args, display)
+}
+
+/// 构造一个模块的完整描述。`count` 为仓库内可启动模块总数，用于命名与展示。
+fn module_project(
+    root: &Path,
+    cwd: &Path,
+    build: &str,
+    count: usize,
+    jvm_args: Option<&str>,
+    prog_args: Option<&str>,
+    profile: Option<&str>,
+) -> DiscoveredProject {
+    let root_str = root.to_string_lossy().into_owned();
+    let cwd_str = cwd.to_string_lossy().into_owned();
+    let repo_name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| root_str.clone());
+    let module_name = cwd
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| cwd_str.clone());
+    let name = if count > 1 {
+        format!("{repo_name}/{module_name}")
+    } else {
+        repo_name
+    };
+    let boot_module = match build {
+        "maven" => pom_text(cwd).or_else(|| pom_text(root)).as_deref().is_some_and(has_spring_boot_plugin),
+        "gradle" => has_boot_run_task(cwd),
+        _ => false,
+    };
+    let profiles = detect_profiles(cwd);
+    let default_profile = detect_default_profile(cwd);
+    let effective_profile = profile.map(str::to_string).or_else(|| default_profile.clone());
+    let (bin, args, command) = java_launch(build, root, effective_profile.as_deref(), jvm_args, prog_args);
+    DiscoveredProject {
+        path: cwd_str.clone(),
+        project_root: root_str.clone(),
+        repo_module_count: count,
+        name,
+        build: build.to_string(),
+        cwd: cwd_str,
+        command,
+        bin,
+        args,
+        port: detect_port(cwd, effective_profile.as_deref()),
+        modules: module_dirs(root, build)
+            .into_iter()
+            .map(|m| m.to_string_lossy().into_owned())
+            .collect(),
+        boot_module,
+        profiles,
+        default_profile,
+        env_modes: Vec::new(),
+        default_mode: None,
+    }
+}
+
+/// 手动添加路径时用：仓库只有一个可启动模块时返回它；有多个时返回带 spring-boot 插件的那个；否则第一个。
 pub fn project_from_path(path: &str) -> Option<DiscoveredProject> {
     let root = PathBuf::from(path);
     if !root.is_dir() {
         return None;
     }
     let build = is_build_root(&root)?;
+    if build == "vue" {
+        return vue_project(&root);
+    }
+    let modules = module_dirs(&root, build);
+    if modules.is_empty() {
+        return None;
+    }
+    let count = modules.len();
+    let pick = modules
+        .iter()
+        .find(|m| match build {
+            "maven" => pom_text(m).as_deref().is_some_and(has_spring_boot_plugin),
+            "gradle" => has_boot_run_task(m),
+            _ => true,
+        })
+        .unwrap_or(&modules[0]);
+    Some(module_project(&root, pick, build, count, None, None, None))
+}
+
+fn vue_project(root: &Path) -> Option<DiscoveredProject> {
+    let root_str = root.to_string_lossy().into_owned();
     let name = root
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.to_string());
-    if build == "vue" {
-        let (bin, args, command) = if root.join("pnpm-lock.yaml").is_file() {
-            ("pnpm".to_string(), vec!["dev".to_string()], "pnpm dev".to_string())
-        } else if root.join("yarn.lock").is_file() {
-            ("yarn".to_string(), vec!["dev".to_string()], "yarn dev".to_string())
-        } else {
-            ("npm".to_string(), vec!["run".to_string(), "dev".to_string()], "npm run dev".to_string())
-        };
-        return Some(DiscoveredProject {
-            path: root.to_string_lossy().into_owned(),
-            name,
-            build: build.to_string(),
-            cwd: root.to_string_lossy().into_owned(),
-            command,
-            bin,
-            args,
-            port: detect_vue_port(&root),
-            env_modes: detect_env_modes(&root),
-            default_mode: detect_default_mode(&root),
-        });
-    }
-    let cwd = pick_module_cwd(&root, build)?;
-    let port = detect_port(&root, &cwd);
-    let (bin, args, command) = match build {
-        "maven" => (
-            "mvn".to_string(),
-            vec!["spring-boot:run".to_string()],
-            "mvn spring-boot:run".to_string(),
-        ),
-        _ => {
-            let wrapper_name = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
-            let wrapper = root.join(wrapper_name);
-            if wrapper.is_file() {
-                (
-                    wrapper_name.to_string(),
-                    vec!["bootRun".to_string()],
-                    format!("{wrapper_name} bootRun"),
-                )
-            } else {
-                (
-                    "gradle".to_string(),
-                    vec!["bootRun".to_string()],
-                    "gradle bootRun".to_string(),
-                )
-            }
-        }
+        .unwrap_or_else(|| root_str.clone());
+    let (bin, args, command) = if root.join("pnpm-lock.yaml").is_file() {
+        ("pnpm".to_string(), vec!["dev".to_string()], "pnpm dev".to_string())
+    } else if root.join("yarn.lock").is_file() {
+        ("yarn".to_string(), vec!["dev".to_string()], "yarn dev".to_string())
+    } else {
+        ("npm".to_string(), vec!["run".to_string(), "dev".to_string()], "npm run dev".to_string())
     };
     Some(DiscoveredProject {
-        path: root.to_string_lossy().into_owned(),
+        path: root_str.clone(),
+        project_root: root_str.clone(),
+        repo_module_count: 1,
         name,
-        build: build.to_string(),
-        cwd: cwd.to_string_lossy().into_owned(),
+        build: "vue".to_string(),
+        cwd: root_str.clone(),
         command,
         bin,
         args,
-        port,
-        env_modes: Vec::new(),
-        default_mode: None,
+        port: detect_vue_port(root),
+        modules: vec![root_str],
+        boot_module: false,
+        profiles: Vec::new(),
+        default_profile: None,
+        env_modes: detect_env_modes(root),
+        default_mode: detect_default_mode(root),
     })
 }
 
-/// 扫描配置的根目录 + 手动添加的项目路径，按路径去重。
+/// 扫描配置的根目录 + 手动添加的项目路径：每个仓库展开为全部可启动模块，按模块路径去重排序。
 pub fn discover(roots: &[String], extra: &[String]) -> Vec<DiscoveredProject> {
-    let mut paths: Vec<PathBuf> = Vec::new();
+    let mut repos: Vec<PathBuf> = Vec::new();
     for root in roots {
         let base = PathBuf::from(root);
-        if base.is_dir() {
-            walk(&base, 0, 3, &mut paths);
+        if !base.is_dir() {
+            continue;
+        }
+        if is_build_root(&base).is_some() {
+            // 扫描根本身就是仓库时不再下钻，子目录是它的模块
+            repos.push(base);
+        } else {
+            walk(&base, 0, 3, &mut repos);
         }
     }
     for p in extra {
-        paths.push(PathBuf::from(p));
+        let path = PathBuf::from(p);
+        if path.is_dir() {
+            repos.push(path);
+        }
     }
-    let mut unique: Vec<String> = paths
+    let mut unique: Vec<String> = repos
         .into_iter()
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
     unique.sort();
     unique.dedup();
 
-    unique
-        .iter()
-        .filter_map(|p| project_from_path(p))
-        .collect()
+    let mut out: Vec<DiscoveredProject> = Vec::new();
+    for repo in unique {
+        let root = PathBuf::from(&repo);
+        let Some(build) = is_build_root(&root) else {
+            continue;
+        };
+        if build == "vue" {
+            if let Some(p) = vue_project(&root) {
+                out.push(p);
+            }
+            continue;
+        }
+        let modules = module_dirs(&root, build);
+        let count = modules.len();
+        for m in modules {
+            out.push(module_project(&root, &m, build, count, None, None, None));
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out
 }
 
 #[cfg(test)]
@@ -418,39 +631,115 @@ mod tests {
     }
 
     #[test]
-    fn detects_maven_multimodule_and_port() {
-        let base = std::env::temp_dir().join("java-launcher-test-project");
+    fn detects_all_modules_profiles_and_port() {
+        let base = std::env::temp_dir().join("java-launcher-test-repo");
         let _ = fs::remove_dir_all(&base);
-        let module = base.join("demo-server");
-        let resources = module.join("src/main/resources");
-        fs::create_dir_all(&resources).unwrap();
-        fs::write(base.join("pom.xml"), "<project/>").unwrap();
-        fs::write(module.join("pom.xml"), "<project/>").unwrap();
+        let mk = |name: &str, boot: bool| {
+            let m = base.join(name);
+            fs::create_dir_all(m.join("src/main/resources")).unwrap();
+            let boot_xml = if boot {
+                "<plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>"
+            } else {
+                ""
+            };
+            fs::write(m.join("pom.xml"), format!("<project>{boot_xml}</project>")).unwrap();
+        };
+        mk("server", true);
+        mk("module-a", false);
+        fs::create_dir_all(base.join("plain-dir/src/main")).unwrap();
+        fs::write(base.join("pom.xml"), "<project><packaging>pom</packaging></project>").unwrap();
         fs::write(
-            resources.join("application-test.yaml"),
-            "server:\n  port: 51000\n  redis:\n    port: 30790\n",
+            base.join("server/src/main/resources/application-test.yaml"),
+            "server:\n  port: 51000\n",
+        )
+        .unwrap();
+        fs::write(
+            base.join("server/src/main/resources/application-prod.yaml"),
+            "server:\n  port: 51001\n",
         )
         .unwrap();
 
-        let p = project_from_path(base.to_str().unwrap()).expect("应识别为 Maven 项目");
-        assert_eq!(p.build, "maven");
-        assert_eq!(p.port, Some(51000));
-        assert_eq!(p.command, "mvn spring-boot:run");
-        assert!(p.cwd.ends_with("demo-server"));
-
+        let projects = discover(&[base.to_string_lossy().into_owned()], &[]);
+        assert_eq!(projects.len(), 2, "server 与 module-a 都应被发现");
+        let server = projects.iter().find(|p| p.path.ends_with("server")).unwrap();
+        assert!(server.boot_module);
+        assert_eq!(server.port, Some(51000), "无 profile 时用 application.yaml/test 优先");
+        assert!(server.profiles.contains(&"test".to_string()));
+        assert!(server.profiles.contains(&"prod".to_string()));
+        let a = projects.iter().find(|p| p.path.ends_with("module-a")).unwrap();
+        assert!(!a.boot_module);
+        assert!(a.name.ends_with("/module-a"), "多模块时名字带仓库前缀：{}", a.name);
+        assert_eq!(a.repo_module_count, 2);
         let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
-    fn real_project_smoke() {
+    fn profile_changes_port_selection() {
+        let base = std::env::temp_dir().join("java-launcher-test-profile");
+        let _ = fs::remove_dir_all(&base);
+        let res = base.join("src/main/resources");
+        fs::create_dir_all(&res).unwrap();
+        fs::write(base.join("pom.xml"), "<project/>").unwrap();
+        fs::write(res.join("application.yaml"), "server:\n  port: 9000\n").unwrap();
+        fs::write(res.join("application-prod.yaml"), "server:\n  port: 9001\n").unwrap();
+        let p = module_project(&base, &base, "maven", 1, None, None, Some("prod"));
+        assert_eq!(p.port, Some(9001), "选中 prod 时应读 prod 端口");
+        assert!(p.command.contains("spring.profiles.active=prod"), "命令应带 profile：{}", p.command);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn jvm_and_program_args_surface_in_command() {
+        let base = std::env::temp_dir().join("java-launcher-test-args");
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("src/main")).unwrap();
+        fs::write(base.join("pom.xml"), "<project/>").unwrap();
+        let p = module_project(
+            &base,
+            &base,
+            "maven",
+            1,
+            Some("-Xmx1g -Dserver.port=8081"),
+            Some("--debug"),
+            None,
+        );
+        assert!(p.command.contains("-Dspring-boot.run.jvmArguments=-Xmx1g -Dserver.port=8081"), "{}", p.command);
+        assert!(p.command.contains("-Dspring-boot.run.arguments=--debug"), "{}", p.command);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn project_from_path_picks_boot_module() {
         let path = "/Users/songyu/tiejiantou/tiejiantou-api";
         if !Path::new(path).is_dir() {
             return;
         }
         let p = project_from_path(path).expect("应识别 tiejiantou-api");
-        println!("cwd={} port={:?} command={}", p.cwd, p.port, p.command);
-        assert_eq!(p.port, Some(51000));
-        assert!(p.cwd.ends_with("wlclouds-server"));
+        assert!(p.path.ends_with("wlclouds-server"), "默认选 boot 模块：{}", p.path);
+        assert!(p.boot_module);
+    }
+
+    #[test]
+    fn real_project_expands_all_modules() {
+        let path = "/Users/songyu/tiejiantou/tiejiantou-api";
+        if !Path::new(path).is_dir() {
+            return;
+        }
+        let projects = discover(&[path.to_string()], &[]);
+        let server = projects
+            .iter()
+            .find(|p| p.path.ends_with("wlclouds-server"))
+            .expect("应包含 wlclouds-server");
+        assert_eq!(server.port, Some(51000));
+        assert!(server.profiles.contains(&"test".to_string()));
+        assert!(server.profiles.contains(&"prod".to_string()));
+        assert!(server.default_profile.as_deref().is_some_and(|p| p.contains("test")));
+        assert!(server.boot_module);
+        assert!(projects.len() >= 6, "6 个带 src/main 的模块都应出现：{}", projects.len());
+        for p in &projects {
+            assert!(p.name.starts_with("tiejiantou-api/"), "多模块名字应带仓库前缀：{}", p.name);
+            assert!(p.command.contains("mvn spring-boot:run"), "{}", p.command);
+        }
     }
 
     #[test]
@@ -460,7 +749,6 @@ mod tests {
             return;
         }
         let p = project_from_path(path).expect("应识别 tiejiantou-web");
-        println!("vue: cwd={} port={:?} command={}", p.cwd, p.port, p.command);
         assert_eq!(p.build, "vue");
         assert_eq!(p.command, "pnpm dev");
         assert_eq!(p.port, Some(80));

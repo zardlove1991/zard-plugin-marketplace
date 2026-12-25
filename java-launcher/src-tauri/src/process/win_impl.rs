@@ -2,27 +2,32 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use crate::process::ProcSample;
 
-const POWERSHELL_EXCLUDE: &str = "Get-CimInstance";
+/// 与 Windows API 的 CREATE_NEW_PROCESS_GROUP 对应，让项目进程成为独立的控制台进程组。
+pub const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 
-/// 通过 PowerShell 采集开发进程（PID、PPID、累计 CPU 秒、RSS KB、命令行）。
+/// 控制台默认按系统代码页输出，中文路径会变成乱码；统一改成 UTF-8 再由 Rust 按 UTF-8 解析。
+const UTF8_OUTPUT: &str = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ";
+
+/// 通过 PowerShell 采集全部有命令行的进程（PID、PPID、启动时间、累计 CPU 秒、RSS KB、命令行）。
+/// 开发进程的筛选由 Rust 侧统一完成，这样进程树统计不会断在 cmd.exe 这类中间进程上。
 pub fn collect_samples() -> Vec<ProcSample> {
-    let ps = concat!(
-        "Get-CimInstance Win32_Process | Where-Object { ",
-        "$_.ProcessId -ne $PID -and ",
-        "$_.CommandLine -match 'java|mvn|gradle|vite|nuxt|pnpm dev|npm run dev|yarn dev' -and ",
-        "$_.CommandLine -notmatch 'java-launcher|Get-CimInstance' ",
-        "} | ForEach-Object { ",
-        "'{0}|{1}|{2}|{3}|{4}' -f $_.ProcessId, $_.ParentProcessId, ",
-        "(([double]($_.KernelModeTime + $_.UserModeTime)) / 10000000), ",
-        "[math]::Round($_.WorkingSetSize / 1024), ",
-        "($_.CommandLine -replace '[\\r\\n]', ' ') }"
-    );
+    let ps = [
+        UTF8_OUTPUT,
+        "Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate,KernelModeTime,UserModeTime,WorkingSetSize,CommandLine",
+        "| Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine } | ForEach-Object {",
+        "'{0}|{1}|{2}|{3}|{4}|{5}' -f $_.ProcessId, $_.ParentProcessId,",
+        "([DateTimeOffset]$_.CreationDate).ToUnixTimeSeconds(),",
+        "((([double]($_.KernelModeTime + $_.UserModeTime)) / 10000000).ToString('0.###', [Globalization.CultureInfo]::InvariantCulture)),",
+        "[math]::Round($_.WorkingSetSize / 1024),",
+        "($_.CommandLine -replace '[\\r\\n]', ' ') }",
+    ]
+    .join(" ");
     let Ok(out) = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", ps])
+        .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
         .output()
     else {
         return Vec::new();
@@ -33,22 +38,26 @@ pub fn collect_samples() -> Vec<ProcSample> {
     String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|line| {
-            let mut parts = line.splitn(5, '|');
+            let mut parts = line.splitn(6, '|');
             let pid: u32 = parts.next()?.trim().parse().ok()?;
             let ppid: u32 = parts.next()?.trim().parse().ok()?;
+            let started_at: u64 = parts.next()?.trim().parse().ok()?;
             let time_sec: f64 = parts.next()?.trim().parse().unwrap_or(0.0);
             let rss_kb: u64 = parts.next()?.trim().parse().unwrap_or(0);
             let command = parts.next()?.trim().to_string();
-            if command.contains(POWERSHELL_EXCLUDE) {
-                return None;
-            }
+            let is_dev = crate::process::classify(&command)?;
             Some(ProcSample {
                 pid,
                 ppid,
+                // Windows 没有进程组，归属关系通过父子进程链判断
+                pgid: 0,
+                started_at: Some(started_at),
                 time_sec,
                 rss_kb,
                 pcpu: 0.0,
                 command,
+                cwd: None,
+                is_dev,
             })
         })
         .collect()
@@ -106,28 +115,6 @@ pub fn build_command(bin: &Path, args: &[String]) -> Command {
     }
 }
 
-pub fn spawn_child(bin: &Path, cwd: &Path, args: &[String], path: &str, log: &Path) -> Result<std::process::Child, String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-    let log_file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log)
-        .map_err(|e| format!("无法打开日志文件 {}: {e}", log.display()))?;
-    let mut cmd = build_command(bin, args);
-    cmd.current_dir(cwd)
-        .env("PATH", path)
-        .creation_flags(CREATE_NEW_PROCESS_GROUP)
-        .stdout(Stdio::from(
-            log_file
-                .try_clone()
-                .map_err(|e| format!("无法复制日志句柄: {e}"))?,
-        ))
-        .stderr(Stdio::from(log_file));
-    cmd.spawn()
-        .map_err(|e| format!("启动 {} 失败: {e}", bin.display()))
-}
-
 pub fn pid_alive(pid: u32) -> bool {
     if pid <= 1 {
         return false;
@@ -157,7 +144,7 @@ pub fn terminate_pid(pid: u32, force: bool) -> bool {
 
 pub fn process_cmdline(pid: u32) -> String {
     let ps = format!(
-        "(Get-CimInstance Win32_Process -Filter \"ProcessId={pid}\").CommandLine"
+        "{UTF8_OUTPUT}(Get-CimInstance Win32_Process -Property CommandLine -Filter \"ProcessId={pid}\").CommandLine"
     );
     Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &ps])

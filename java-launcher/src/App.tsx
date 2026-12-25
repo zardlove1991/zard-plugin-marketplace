@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Toaster, toast } from "sonner";
 import {
   Activity,
-  Check,
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -12,6 +12,7 @@ import {
   FolderOpen,
   FolderPlus,
   Hammer,
+  Layers,
   Monitor,
   Moon,
   Package,
@@ -20,29 +21,58 @@ import {
   ScrollText,
   Search,
   Settings,
+  Settings2,
   Square,
   Sun,
   Trash2,
   X,
 } from "lucide-react";
-import { api, type AppConfig, type JavaProc, type ProjectInfo } from "./lib/tauri";
-
-function formatTime(epochSec: string | null): string {
-  if (!epochSec) return "—";
-  const ts = Number(epochSec);
-  if (!Number.isFinite(ts) || ts <= 0) return "—";
-  return new Date(ts * 1000).toLocaleTimeString("zh-CN", { hour12: false });
-}
-
-function formatMem(mb: number): string {
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
-}
+import {
+  api,
+  emptyOverrides,
+  listen,
+  type AppConfig,
+  type GroupInfo,
+  type JavaProc,
+  type JavaRuntime,
+  type LaunchOverrides,
+  type ProjectInfo,
+  type RunEvent,
+} from "./lib/tauri";
 
 // Tauri v2 的命令 Err(String) 在前端 reject 出的是字符串，不是 Error 对象
 function errText(e: unknown): string {
   if (typeof e === "string") return e;
   if (e instanceof Error) return e.message;
   return String(e ?? "未知错误");
+}
+
+function formatMem(mb: number): string {
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
+}
+
+/** 运行时长：秒 -> 人话 */
+function formatDuration(sec: number): string {
+  if (sec < 60) return `${sec}秒`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}分钟`;
+  const h = Math.floor(sec / 3600);
+  if (h < 24) {
+    const m = Math.floor((sec % 3600) / 60);
+    return m > 0 ? `${h}小时${m}分` : `${h}小时`;
+  }
+  const d = Math.floor(h / 24);
+  return `${d}天${h % 24}小时`;
+}
+
+function formatClock(epochSec: number | null): string {
+  if (!epochSec || epochSec <= 0) return "—";
+  return new Date(epochSec * 1000).toLocaleTimeString("zh-CN", { hour12: false });
+}
+
+/** 路径按平台分隔符取最后一段 */
+function lastSegment(p: string): string {
+  const parts = p.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] ?? p;
 }
 
 type ThemeMode = "system" | "light" | "dark";
@@ -59,18 +89,24 @@ const THEME_LABEL: Record<ThemeMode, string> = {
   dark: "深色",
 };
 
-function EnvModePicker({
-  project,
+/** 通用下拉选择器（前端 .env 模式 / 后端 Spring profile 共用）。 */
+function ModePicker({
+  label,
+  options,
+  active,
+  fallbackHint,
   onChange,
 }: {
-  project: ProjectInfo;
+  label: string;
+  options: { value: string; label?: string; hint: string }[];
+  active: string;
+  fallbackHint: string | null;
   onChange: (mode: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const active = project.envModeCustom ? (project.envMode ?? "") : "";
 
   useEffect(() => {
     if (!open) return;
@@ -93,16 +129,16 @@ function EnvModePicker({
   const toggle = () => {
     if (!open && btnRef.current) {
       const r = btnRef.current.getBoundingClientRect();
-      const menuH = 38 + project.envModes.length * 30;
+      const menuH = 38 + options.length * 30;
       const top = r.bottom + 6 + menuH > window.innerHeight ? r.top - menuH - 6 : r.bottom + 6;
       setPos({ top: Math.max(8, top), left: Math.min(r.left, window.innerWidth - 168) });
     }
     setOpen((v) => !v);
   };
 
-  const options = [
-    { value: "", label: "默认", hint: project.envMode ? `跟随项目 (${project.envMode})` : "不指定模式" },
-    ...project.envModes.map((m) => ({ value: m, label: m, hint: `.env.${m}` })),
+  const all: { value: string; label: string; hint: string }[] = [
+    { value: "", label: "默认", hint: fallbackHint ?? "不指定" },
+    ...options.map((o) => ({ value: o.value, label: o.label ?? o.value, hint: o.hint })),
   ];
 
   return (
@@ -111,7 +147,7 @@ function EnvModePicker({
         ref={btnRef}
         type="button"
         onClick={toggle}
-        aria-label="选择前端启动环境"
+        aria-label={label}
         aria-expanded={open}
         className={`inline-flex items-center gap-0.5 h-[19px] px-1.5 rounded-md text-[10px] font-medium border transition-colors shrink-0 ${
           active
@@ -127,7 +163,7 @@ function EnvModePicker({
         createPortal(
           <div
             ref={menuRef}
-            className="fixed z-50 w-[156px] p-1 rounded-lg border shadow-xl"
+            className="fixed z-50 w-[168px] p-1 rounded-lg border shadow-xl"
             style={{
               top: pos.top,
               left: pos.left,
@@ -135,33 +171,201 @@ function EnvModePicker({
               borderColor: "var(--border-strong)",
             }}
           >
-            <div className="px-2 py-1 text-[10px] text-muted">启动环境</div>
-            {options.map((opt) => {
-              const selected = active === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    onChange(opt.value);
-                    setOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-left text-[11px] transition-colors ${
-                    selected ? "bg-violet-500/15 text-violet-500" : "text-secondary hover:bg-(--surface-hover)"
-                  }`}
-                >
-                  <span className="mono font-medium">{opt.label}</span>
-                  <span className="flex items-center gap-1 text-[10px] text-muted truncate">
-                    {opt.hint}
-                    {selected && <Check size={11} strokeWidth={2} />}
-                  </span>
-                </button>
-              );
-            })}
+            {all.map((o) => (
+              <button
+                key={o.value}
+                onClick={() => {
+                  setOpen(false);
+                  onChange(o.value);
+                }}
+                className="w-full text-left px-2 py-1.5 rounded-md text-xs flex items-center justify-between gap-2 transition-colors hover:bg-(--surface-hover)"
+              >
+                <span className={o.value === active ? "text-violet-500 font-medium" : "text-(--app-fg)"}>
+                  {o.label}
+                </span>
+                <span className="text-[10px] text-muted truncate max-w-[90px]" title={o.hint}>
+                  {o.hint}
+                </span>
+              </button>
+            ))}
           </div>,
           document.body,
         )}
     </>
+  );
+}
+
+/** 启动配置弹窗：后端项目的 profile / JVM 参数 / 环境变量 / JDK / 自定义命令。 */
+function LaunchConfigModal({
+  project,
+  overrides,
+  onClose,
+  onSaved,
+}: {
+  project: ProjectInfo;
+  overrides: LaunchOverrides;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState<LaunchOverrides>({ ...emptyOverrides, ...overrides });
+  const [jdk, setJdk] = useState<JavaRuntime | null>(null);
+  const [saving, setSaving] = useState(false);
+  const isVue = project.build === "vue";
+
+  useEffect(() => {
+    if (isVue) return;
+    api
+      .listJdks(project.path)
+      .then(setJdk)
+      .catch((e) => toast.error("读取 JDK 信息失败：" + errText(e)));
+  }, [project.path, isVue]);
+
+  const set = <K extends keyof LaunchOverrides>(key: K, value: LaunchOverrides[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.setLaunchConfig(project.path, form);
+      toast.success(`已保存 ${project.name} 的启动配置`);
+      onSaved();
+      onClose();
+    } catch (e) {
+      toast.error("保存失败：" + errText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const dirty = JSON.stringify(form) !== JSON.stringify({ ...emptyOverrides, ...overrides });
+
+  return (
+    <div className="fixed inset-0 scrim flex items-center justify-center p-6 z-40">
+      <div className="modal w-full max-w-lg p-5 max-h-[85vh] overflow-auto">
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="font-semibold text-[15px]">启动配置 · {project.name}</h2>
+          <button onClick={onClose} title="关闭" className="btn-icon">
+            <X size={15} strokeWidth={1.75} />
+          </button>
+        </div>
+        <p className="text-xs text-muted mb-4 mono truncate" title={project.cwd}>
+          {project.cwd}
+        </p>
+
+        {isVue ? (
+          <div className="text-xs text-secondary surface-raised rounded-lg p-3 leading-relaxed">
+            前端项目的环境在列表行内切换（.env 模式 + Node 版本自动匹配）。
+            如需自定义命令，仍可在下方「自定义启动命令」填写。
+          </div>
+        ) : (
+          <>
+            <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-profile">
+              Spring Profile（当前：{project.profile ?? "跟随 application.yaml"}）
+            </label>
+            <select
+              id="lc-profile"
+              value={form.profile ?? ""}
+              onChange={(e) => set("profile", e.target.value || null)}
+              className="field mono p-2 mb-4"
+            >
+              <option value="">默认（{project.profile ?? "未指定"}）</option>
+              {project.profiles.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+
+            <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-jvm">
+              JVM 参数（如 -Xmx1g -Dserver.port=8081）
+            </label>
+            <input
+              id="lc-jvm"
+              value={form.jvmArgs ?? ""}
+              onChange={(e) => set("jvmArgs", e.target.value || null)}
+              className="field mono p-2 mb-4"
+              placeholder="-Xmx1g -Dserver.port=8081"
+            />
+
+            <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-args">
+              程序参数（传给 main 方法）
+            </label>
+            <input
+              id="lc-args"
+              value={form.programArgs ?? ""}
+              onChange={(e) => set("programArgs", e.target.value || null)}
+              className="field mono p-2 mb-4"
+              placeholder="--debug --custom-flag=value"
+            />
+
+            <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-jdk">
+              JDK（项目要求：{project.javaRequired ?? "未声明"}；实际使用：{project.javaVersion ?? "自动"}）
+            </label>
+            <select
+              id="lc-jdk"
+              value={form.jdkMajor ?? ""}
+              onChange={(e) => set("jdkMajor", e.target.value ? Number(e.target.value) : null)}
+              className="field mono p-2 mb-1"
+            >
+              <option value="">自动匹配（{project.javaRequired ?? "最新可用"}）</option>
+              {(jdk?.jdks ?? []).map((j) => (
+                <option key={j.home} value={j.version.major}>
+                  Java {j.version.major} — {j.vendor}（{j.home}）
+                </option>
+              ))}
+            </select>
+            {jdk?.issue && (
+              <p className="text-[11px] text-amber-500 mb-4 flex items-start gap-1">
+                <AlertTriangle size={12} className="shrink-0 mt-0.5" />
+                {jdk.issue}
+              </p>
+            )}
+            {!jdk?.issue && <div className="mb-4" />}
+          </>
+        )}
+
+        <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-env">
+          环境变量（每行一个 KEY=VALUE）
+        </label>
+        <textarea
+          id="lc-env"
+          value={form.envVars ?? ""}
+          onChange={(e) => set("envVars", e.target.value || null)}
+          rows={3}
+          className="field mono p-2 mb-4"
+          placeholder={"SPRING_PROFILES_ACTIVE=test\nMAVEN_OPTS=-Xmx2g"}
+        />
+
+        <label className="block text-xs text-secondary mb-1.5" htmlFor="lc-cmd">
+          自定义启动命令（完全替代默认命令，留空使用默认）
+        </label>
+        <input
+          id="lc-cmd"
+          value={form.customCommand ?? ""}
+          onChange={(e) => set("customCommand", e.target.value || null)}
+          className="field mono p-2"
+          placeholder={project.command}
+        />
+
+        <div className="mt-5 flex justify-between items-center">
+          <button
+            onClick={() => setForm({ ...emptyOverrides })}
+            className="text-xs text-muted hover:text-rose-500 transition-colors"
+            disabled={!dirty}
+          >
+            恢复默认
+          </button>
+          <div className="flex gap-2">
+            <button onClick={onClose} className="btn">
+              取消
+            </button>
+            <button onClick={() => void save()} disabled={saving} className="btn btn-primary">
+              {saving ? "保存中…" : "保存"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -174,15 +378,19 @@ export default function App() {
     () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true,
   );
   const [tab, setTab] = useState<"backend" | "frontend">("backend");
+  const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const [procQuery, setProcQuery] = useState("");
   const [procSort, setProcSort] = useState<"cpu" | "mem" | "pid">("cpu");
   const searchRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLPreElement>(null);
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [groups, setGroups] = useState<GroupInfo[]>([]);
   const [procs, setProcs] = useState<JavaProc[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [stoppingAll, setStoppingAll] = useState(false);
+  const [groupBusy, setGroupBusy] = useState<string | null>(null);
   const [buildingPath, setBuildingPath] = useState<string | null>(null);
   const [installingPath, setInstallingPath] = useState<string | null>(null);
   const [logProject, setLogProject] = useState<ProjectInfo | null>(null);
@@ -191,14 +399,24 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [addPath, setAddPath] = useState("");
-  const [config, setConfig] = useState<AppConfig>({ scanRoots: [], extraProjects: [] });
+  const [configProject, setConfigProject] = useState<ProjectInfo | null>(null);
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [config, setConfig] = useState<AppConfig>({
+    scanRoots: [],
+    extraProjects: [],
+    envModes: {},
+    overrides: {},
+    groups: [],
+    notifyOnExit: true,
+    longRunHours: 24,
+  });
   const [rootsText, setRootsText] = useState("");
   const bootedRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
       const [list, javaProcs] = await Promise.all([
-        api.listProjects(),
+        api.listProjects(showAll),
         api.listJavaProcesses(),
       ]);
       setProjects(list);
@@ -211,7 +429,61 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }, [showAll]);
+
+  const refreshGroups = useCallback(async () => {
+    try {
+      setGroups(await api.listGroups());
+    } catch {
+      // 分组信息是辅助展示，失败不打扰
+    }
   }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), 3000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  useEffect(() => {
+    void refreshGroups();
+    const timer = setInterval(() => void refreshGroups(), 8000);
+    return () => clearInterval(timer);
+  }, [refreshGroups]);
+
+  // 每秒走一次本地时钟，用于运行时长显示（不触发数据刷新）
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 后端运行事件：就绪 / 退出 / 长时间运行
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    let cancelled = false;
+    void listen<RunEvent>("run-event", (ev) => {
+      if (ev.kind === "ready") {
+        toast.success(`${ev.name} 已就绪${ev.port ? `（:${ev.port}）` : ""}`);
+      } else if (ev.kind === "exited") {
+        const detail = ev.reason?.split("\n").slice(0, 4).join("\n") ?? "";
+        if (ev.startupFailed) {
+          toast.error(`${ev.name} 启动失败${detail ? `\n${detail}` : ""}`, { duration: 10000 });
+        } else {
+          toast.warning(`${ev.name} 已退出${detail ? `\n${detail}` : ""}`, { duration: 8000 });
+        }
+      } else if (ev.kind === "longRun") {
+        toast.warning(`${ev.name} 已运行 ${ev.hours} 小时，确认是否还需要`, { duration: 8000 });
+      }
+      void refresh();
+    }).then((d) => {
+      if (cancelled) d();
+      else dispose = d;
+    });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, [refresh]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -226,12 +498,6 @@ export default function App() {
     localStorage.setItem("qitingtai-theme", themeMode);
     void api.setTheme(themeMode).catch(() => {});
   }, [themeMode, systemDark]);
-
-  useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), 3000);
-    return () => clearInterval(timer);
-  }, [refresh]);
 
   // ⌘K / Ctrl+K 聚焦搜索，Esc 清空并退出
   useEffect(() => {
@@ -304,6 +570,18 @@ export default function App() {
     }
   };
 
+  const handleSetProfile = async (p: ProjectInfo, profile: string) => {
+    try {
+      await api.setLaunchConfig(p.path, {
+        ...(config.overrides[p.path] ?? emptyOverrides),
+        profile: profile || null,
+      });
+      void refresh();
+    } catch (e) {
+      toast.error("切换 Profile 失败：" + errText(e));
+    }
+  };
+
   const handleBrowseDir = async () => {
     try {
       const dir = await api.pickProjectDir();
@@ -333,24 +611,11 @@ export default function App() {
     setBusy(p.path);
     try {
       await api.startProject(p.path);
-      toast.success(`已启动 ${p.name}`);
+      toast.success(`${p.name} 启动中，就绪后会再提醒`);
     } catch (e) {
       toast.error("启动失败：" + errText(e));
     } finally {
       setBusy(null);
-      void refresh();
-    }
-  };
-
-  const handleRebuild = async (p: ProjectInfo) => {
-    setBuildingPath(p.path);
-    try {
-      await api.rebuildAndStart(p.path);
-      toast.success(`已重新编译并启动 ${p.name}`);
-    } catch (e) {
-      toast.error(errText(e).slice(0, 400));
-    } finally {
-      setBuildingPath(null);
       void refresh();
     }
   };
@@ -364,6 +629,55 @@ export default function App() {
       toast.error("停止失败：" + errText(e));
     } finally {
       setBusy(null);
+      void refresh();
+    }
+  };
+
+  const handleStopAll = async () => {
+    const running = projects.filter((p) => p.running).length;
+    if (running === 0) {
+      toast.info("当前没有运行中的项目");
+      return;
+    }
+    if (!window.confirm(`确定停止全部 ${running} 个运行中的项目？`)) return;
+    setStoppingAll(true);
+    try {
+      const stopped = await api.stopAll();
+      toast.success(stopped.length ? `已停止 ${stopped.length} 个项目：${stopped.join("、")}` : "没有需要停止的项目");
+    } catch (e) {
+      toast.error("全部停止失败：" + errText(e));
+    } finally {
+      setStoppingAll(false);
+      void refresh();
+    }
+  };
+
+  const handleGroupToggle = async (g: GroupInfo) => {
+    setGroupBusy(g.name);
+    try {
+      const log = g.anyRunning ? await api.stopGroup(g.name) : await api.startGroup(g.name);
+      const ok = log.filter((l) => l.startsWith("✓")).length;
+      const failed = log.filter((l) => l.startsWith("✗"));
+      toast.success(`分组「${g.name}」${g.anyRunning ? "停止" : "启动"} ${ok}/${log.length}`);
+      if (failed.length) toast.error(failed.join("\n").slice(0, 400), { duration: 8000 });
+    } catch (e) {
+      toast.error("分组操作失败：" + errText(e));
+    } finally {
+      setGroupBusy(null);
+      void refresh();
+      void refreshGroups();
+    }
+  };
+
+  const handleRebuild = async (p: ProjectInfo) => {
+    setBuildingPath(p.path);
+    try {
+      await api.rebuildAndStart(p.path);
+      toast.success(`已重新编译并启动 ${p.name}`);
+    } catch (e) {
+      toast.error(errText(e).slice(0, 400));
+    } finally {
+      setBuildingPath(null);
       void refresh();
     }
   };
@@ -425,8 +739,9 @@ export default function App() {
   const keyword = query.trim().toLowerCase();
   const visibleProjects = keyword
     ? projects.filter((p) =>
-        [p.name, p.path, p.command, p.port?.toString() ?? ""]
-          .some((field) => field.toLowerCase().includes(keyword)),
+        [p.name, p.path, p.command, p.port?.toString() ?? ""].some((field) =>
+          field.toLowerCase().includes(keyword),
+        ),
       )
     : tab === "backend"
       ? backendProjects
@@ -441,6 +756,28 @@ export default function App() {
           ? a.pid - b.pid
           : b.cpu - a.cpu,
     );
+  const longRunHours = config.longRunHours;
+
+  // 编组草稿：勾选项目 + 组名
+  const [draftGroupName, setDraftGroupName] = useState("");
+  const [draftPaths, setDraftPaths] = useState<string[]>([]);
+  const saveDraftGroup = async () => {
+    const name = draftGroupName.trim();
+    if (!name || draftPaths.length === 0) {
+      toast.warning("请填写组名并至少勾选一个项目");
+      return;
+    }
+    try {
+      await api.saveGroup(name, draftPaths);
+      toast.success(`分组「${name}」已保存（${draftPaths.length} 个项目）`);
+      setDraftGroupName("");
+      setDraftPaths([]);
+      void refreshGroups();
+      void openSettings();
+    } catch (e) {
+      toast.error("保存分组失败：" + errText(e));
+    }
+  };
 
   return (
     <div className="app-enter min-h-screen px-6 pb-5 max-w-[1400px] mx-auto">
@@ -469,6 +806,15 @@ export default function App() {
         </div>
         <div className="flex items-center gap-2">
           <button
+            onClick={() => void handleStopAll()}
+            disabled={stoppingAll}
+            title="停止所有运行中的项目（含外部启动的）"
+            className={`btn !border-rose-500/35 !text-rose-500 hover:!bg-rose-500/15 ${runningCount === 0 ? "opacity-50" : ""}`}
+          >
+            <Square size={13} strokeWidth={1.75} className={stoppingAll ? "animate-pulse" : ""} />
+            全部停止
+          </button>
+          <button
             onClick={() => setThemeMode(THEME_NEXT[themeMode])}
             title="切换外观：跟随系统 / 浅色 / 深色"
             className="btn"
@@ -495,30 +841,91 @@ export default function App() {
       </header>
 
       <main className="mt-4">
+        {groups.length > 0 && (
+          <div className="flex items-center gap-2 mb-3 flex-wrap">
+            <Layers size={13} strokeWidth={1.75} className="text-muted shrink-0" />
+            {groups.map((g) => (
+              <div
+                key={g.name}
+                className="surface-raised rounded-lg pl-2.5 pr-1 py-1 flex items-center gap-1.5"
+                title={g.paths.map((p) => lastSegment(p)).join(" + ")}
+              >
+                <span className="text-xs font-medium">{g.name}</span>
+                <span
+                  className={`text-[10px] tabular-nums px-1 rounded ${
+                    g.allRunning
+                      ? "bg-emerald-500/15 text-emerald-500"
+                      : g.anyRunning
+                        ? "bg-amber-500/15 text-amber-500"
+                        : "text-muted"
+                  }`}
+                >
+                  {g.running}/{g.total}
+                </span>
+                <button
+                  onClick={() => void handleGroupToggle(g)}
+                  disabled={groupBusy === g.name}
+                  title={g.anyRunning ? "停止整组" : "按顺序启动整组"}
+                  className={`px-1.5 py-0.5 rounded-md transition-colors ${
+                    g.anyRunning
+                      ? "bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-500"
+                      : "bg-(--accent-soft) hover:bg-emerald-500/20 border border-(--accent-border) text-(--accent)"
+                  }`}
+                >
+                  {groupBusy === g.name ? (
+                    <RefreshCw size={11} className="animate-spin" />
+                  ) : g.anyRunning ? (
+                    <Square size={11} strokeWidth={2} />
+                  ) : (
+                    <Play size={11} strokeWidth={2} />
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-1 w-fit p-1 rounded-lg surface-raised">
-            <button
-              onClick={() => { setTab("backend"); setQuery(""); }}
-              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-2 transition-colors ${
-                tab === "backend"
-                  ? "surface text-(--app-fg) shadow-sm"
-                  : "text-secondary hover:text-(--app-fg)"
-              }`}
-            >
-              后端 Java
-              <span className="text-xs text-muted tabular-nums">{backendProjects.length}</span>
-            </button>
-            <button
-              onClick={() => { setTab("frontend"); setQuery(""); }}
-              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-2 transition-colors ${
-                tab === "frontend"
-                  ? "surface text-(--app-fg) shadow-sm"
-                  : "text-secondary hover:text-(--app-fg)"
-              }`}
-            >
-              前端 Vue
-              <span className="text-xs text-muted tabular-nums">{frontendProjects.length}</span>
-            </button>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1 w-fit p-1 rounded-lg surface-raised">
+              <button
+                onClick={() => { setTab("backend"); setQuery(""); }}
+                className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-2 transition-colors ${
+                  tab === "backend"
+                    ? "surface text-(--app-fg) shadow-sm"
+                    : "text-secondary hover:text-(--app-fg)"
+                }`}
+              >
+                后端 Java
+                <span className="text-xs text-muted tabular-nums">{backendProjects.length}</span>
+              </button>
+              <button
+                onClick={() => { setTab("frontend"); setQuery(""); }}
+                className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium flex items-center gap-2 transition-colors ${
+                  tab === "frontend"
+                    ? "surface text-(--app-fg) shadow-sm"
+                    : "text-secondary hover:text-(--app-fg)"
+                }`}
+              >
+                前端 Vue
+                <span className="text-xs text-muted tabular-nums">{frontendProjects.length}</span>
+              </button>
+            </div>
+            {(backendProjects.some((p) => p.repoModuleCount > 1) ||
+              frontendProjects.some((p) => p.repoModuleCount > 1)) && (
+              <label
+                className="flex items-center gap-1.5 text-xs text-secondary cursor-pointer select-none"
+                title="多模块仓库默认只显示主模块，勾选后显示全部模块"
+              >
+                <input
+                  type="checkbox"
+                  checked={showAll}
+                  onChange={(e) => setShowAll(e.target.checked)}
+                  className="accent-(--accent-solid)"
+                />
+                显示全部模块
+              </label>
+            )}
           </div>
           <div className="relative w-64 shrink-0">
             <Search
@@ -569,12 +976,12 @@ export default function App() {
           <div className="panel overflow-hidden">
             <table className="w-full table-fixed text-sm">
               <colgroup>
-                <col className="w-[27%]" />
+                <col className="w-[24%]" />
                 <col className="w-[21%]" />
                 <col className="w-[6%]" />
-                <col className="w-[18%]" />
-                <col className="w-[10%]" />
-                <col className="w-[18%]" />
+                <col className="w-[20%]" />
+                <col className="w-[12%]" />
+                <col className="w-[17%]" />
               </colgroup>
               <thead
                 className="text-[11px] font-medium tracking-wide text-muted"
@@ -584,7 +991,7 @@ export default function App() {
                   <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">项目</th>
                   <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">启动命令</th>
                   <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">端口</th>
-                  <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">状态 / PID</th>
+                  <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">状态</th>
                   <th
                     className="text-right px-4 py-2.5 font-medium whitespace-nowrap"
                     title="近几秒实时 CPU 占用，超过 100% 表示多核并行"
@@ -604,7 +1011,10 @@ export default function App() {
                     </tr>
                   ))
                 ) : (
-                  visibleProjects.map((p) => (
+                  visibleProjects.map((p) => {
+                    const ageSec = p.startedAt ? now - p.startedAt : null;
+                    const longRun = longRunHours > 0 && ageSec != null && ageSec >= longRunHours * 3600;
+                    return (
                     <tr
                       key={p.path}
                       className={
@@ -619,14 +1029,14 @@ export default function App() {
                         <div className="flex items-center gap-2 min-w-0 whitespace-nowrap">
                           <span
                             className={`w-1.5 h-1.5 shrink-0 rounded-full ${
-                              p.building || p.installing
+                              p.building || p.installing || p.starting
                                 ? "bg-amber-400 animate-pulse"
                                 : p.running
                                   ? "bg-emerald-400"
                                   : "bg-(--border-strong)"
                             }`}
                           />
-                          <span className="font-medium text-(--app-fg) truncate" title={p.name}>{p.name}</span>
+                          <span className="font-medium text-(--app-fg) truncate" title={p.path}>{p.name}</span>
                           <span
                             className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
                               p.build === "vue"
@@ -637,11 +1047,21 @@ export default function App() {
                           >
                             {p.build}
                           </span>
+                          {p.repoModuleCount > 1 && !p.bootModule && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-(--surface-raised) text-muted border" style={{ borderColor: "var(--border)" }} title="非主启动模块">
+                              子模块
+                            </span>
+                          )}
                           {p.depsMissing && !p.installing && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 font-medium">
                               缺依赖
                             </span>
                           )}
+                          {p.groupNames.map((g) => (
+                            <span key={g} className="text-[10px] px-1.5 py-0.5 rounded-md bg-violet-500/10 text-violet-400 font-medium" title={`分组：${g}`}>
+                              {g}
+                            </span>
+                          ))}
                         </div>
                         <div className="mono text-[11px] text-muted mt-1 truncate" title={p.path}>
                           {p.path}
@@ -649,11 +1069,23 @@ export default function App() {
                       </td>
                       <td className="px-4 py-3 mono text-xs text-secondary whitespace-nowrap">
                         <div className="truncate" title={p.command}>{p.command}</div>
-                        <div className="flex items-center gap-1.5 min-w-0 mt-1 text-[11px] text-muted" title={p.nodeIssue ?? (p.nodeRequired ? `${p.nodeRequired} (${p.nodeVersion ?? "未安装"}) · ${p.cwd}` : p.cwd)}>
+                        <div className="flex items-center gap-1.5 min-w-0 mt-1 text-[11px] text-muted" title={p.nodeIssue ?? p.javaIssue ?? p.cwd}>
                           {p.build === "vue" && p.envModes.length > 0 && (
-                            <EnvModePicker
-                              project={p}
+                            <ModePicker
+                              label="选择前端启动环境"
+                              options={p.envModes.map((m) => ({ value: m, hint: `.env.${m}` }))}
+                              active={p.envModeCustom ? (p.envMode ?? "") : ""}
+                              fallbackHint={p.envMode ? `跟随项目 (${p.envMode})` : "不指定模式"}
                               onChange={(mode) => void handleSetEnvMode(p, mode)}
+                            />
+                          )}
+                          {p.build !== "vue" && p.profiles.length > 0 && (
+                            <ModePicker
+                              label="选择 Spring Profile"
+                              options={p.profiles.map((m) => ({ value: m, hint: `application-{m}.yml`.replace("{m}", m) }))}
+                              active={p.profileCustom ? (p.profile ?? "") : ""}
+                              fallbackHint={p.profile ? `跟随配置 (${p.profile})` : "不指定"}
+                              onChange={(mode) => void handleSetProfile(p, mode)}
                             />
                           )}
                           {p.build === "vue" && p.nodeRequired && (
@@ -661,7 +1093,15 @@ export default function App() {
                               Node {p.nodeVersion ?? p.nodeRequired}{p.nodeIssue ? "（未安装）" : ""}
                             </span>
                           )}
-                          <span className="truncate">{p.cwd.split("/").pop()}</span>
+                          {p.build !== "vue" && (
+                            <span
+                              className={`shrink-0 ${p.javaIssue ? "text-amber-500 font-medium" : "text-violet-400"}`}
+                              title={p.javaHome ?? ""}
+                            >
+                              {p.javaVersion ?? p.javaRequired ?? "Java"}{p.javaIssue ? "（版本不符）" : ""}
+                            </span>
+                          )}
+                          <span className="truncate">{lastSegment(p.cwd)}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 mono text-xs whitespace-nowrap">
@@ -693,14 +1133,35 @@ export default function App() {
                             <span className="text-amber-500 font-medium">编译中</span>
                             <span className="mono text-[11px] text-muted">构建 PID {p.pid}</span>
                           </div>
+                        ) : p.starting ? (
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-amber-500 font-medium animate-pulse">启动中…</span>
+                            <span className="mono text-[11px] text-muted">PID {p.pid} · 等待就绪</span>
+                          </div>
                         ) : p.running ? (
                           <div className="flex flex-col gap-0.5">
-                            <span className="font-medium" style={{ color: "var(--accent)" }}>运行中</span>
+                            <span className="font-medium flex items-center gap-1" style={{ color: "var(--accent)" }}>
+                              运行中
+                              {p.external && (
+                                <span
+                                  className="text-[10px] px-1 rounded bg-(--surface-raised) text-muted border"
+                                  style={{ borderColor: "var(--border)" }}
+                                  title="该进程不是启停台启动的（IDE / 终端 / AI）"
+                                >
+                                  外部
+                                </span>
+                              )}
+                              {longRun && (
+                                <span className="text-[10px] px-1 rounded bg-amber-500/15 text-amber-500" title={`已超过 ${longRunHours} 小时`}>
+                                  久
+                                </span>
+                              )}
+                            </span>
                             <span
                               className="mono text-[11px] text-muted truncate"
-                              title={`PID ${p.pid} / ${p.tracked ? "本应用启动" : "外部启动"} / ${formatTime(p.startedAt)}`}
+                              title={`PID ${p.pid} / ${p.external ? "外部启动" : "本应用启动"} / ${formatClock(p.startedAt)} 启动`}
                             >
-                              PID {p.pid} / {p.tracked ? "本应用启动" : "外部启动"} / {formatTime(p.startedAt)}
+                              PID {p.pid} · {ageSec != null ? formatDuration(ageSec) : formatClock(p.startedAt)}
                             </span>
                           </div>
                         ) : (
@@ -715,7 +1176,7 @@ export default function App() {
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            disabled={busy === p.path || p.building || p.installing}
+                            disabled={busy === p.path || p.building || p.installing || p.starting}
                             onClick={() => (p.running ? void handleStop(p) : void handleStart(p))}
                             className={`btn !px-2.5 !py-1.5 shrink-0 ${
                               p.running
@@ -759,10 +1220,18 @@ export default function App() {
                           <button onClick={() => setLogProject(p)} title="查看日志" className="btn-icon">
                             <ScrollText size={14} strokeWidth={1.75} />
                           </button>
+                          <button
+                            onClick={() => setConfigProject(p)}
+                            title="启动配置（Profile / JVM 参数 / 环境变量 / JDK）"
+                            className="btn-icon"
+                          >
+                            <Settings2 size={14} strokeWidth={1.75} />
+                          </button>
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -829,6 +1298,7 @@ export default function App() {
                       <th className="text-left px-4 py-2 font-medium">PPID</th>
                       <th className="text-right px-4 py-2 font-medium">CPU</th>
                       <th className="text-right px-4 py-2 font-medium">内存</th>
+                      <th className="text-left px-4 py-2 font-medium">已运行</th>
                       <th className="text-left px-4 py-2 font-medium">命令行</th>
                       <th className="text-right px-4 py-2 font-medium">操作</th>
                     </tr>
@@ -840,7 +1310,10 @@ export default function App() {
                         <td className="px-4 py-2 mono text-muted">{proc.ppid}</td>
                         <td className="px-4 py-2 mono text-right text-secondary">{proc.cpu.toFixed(1)}%</td>
                         <td className="px-4 py-2 mono text-right text-secondary">{formatMem(proc.memMb)}</td>
-                        <td className="px-4 py-2 mono text-secondary truncate max-w-[620px]" title={proc.command}>
+                        <td className="px-4 py-2 mono text-muted whitespace-nowrap" title={formatClock(proc.startedAt)}>
+                          {proc.startedAt ? formatDuration(now - proc.startedAt) : "—"}
+                        </td>
+                        <td className="px-4 py-2 mono text-secondary truncate max-w-[560px]" title={proc.command}>
                           {proc.command}
                         </td>
                         <td className="px-4 py-2 text-right">
@@ -856,7 +1329,7 @@ export default function App() {
                     ))}
                     {visibleProcs.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-6 text-center text-muted">
+                        <td colSpan={7} className="px-4 py-6 text-center text-muted">
                           {procKeyword ? "没有匹配的进程" : "暂无 Java / 前端开发进程"}
                         </td>
                       </tr>
@@ -918,9 +1391,21 @@ export default function App() {
         </div>
       )}
 
+      {configProject && (
+        <LaunchConfigModal
+          project={configProject}
+          overrides={config.overrides[configProject.path] ?? emptyOverrides}
+          onClose={() => setConfigProject(null)}
+          onSaved={() => {
+            void openSettings().then(() => setShowSettings(false));
+            void refresh();
+          }}
+        />
+      )}
+
       {showSettings && (
         <div className="fixed inset-0 scrim flex items-center justify-center p-6 z-40">
-          <div className="modal w-full max-w-xl p-5">
+          <div className="modal w-full max-w-xl p-5 max-h-[85vh] overflow-auto">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-[15px]">设置</h2>
               <button onClick={() => setShowSettings(false)} title="关闭" className="btn-icon">
@@ -938,9 +1423,41 @@ export default function App() {
               className="field mono p-2.5"
               placeholder="/Users/songyu"
             />
+
+            <div className="mt-4 flex items-center justify-between gap-4">
+              <div>
+                <div className="text-xs text-secondary">退出 / 长时间运行时发系统通知</div>
+                <div className="text-[11px] text-muted mt-0.5">进程意外退出、启动失败时弹系统通知</div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={config.notifyOnExit}
+                  onChange={(e) => setConfig({ ...config, notifyOnExit: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 rounded-full bg-(--border-strong) peer-checked:bg-(--accent-solid) transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4" />
+              </label>
+            </div>
+
+            <div className="mt-4">
+              <label className="block text-xs text-secondary mb-1.5" htmlFor="long-run">
+                长时间运行提醒阈值（小时，0 表示关闭）
+              </label>
+              <input
+                id="long-run"
+                type="number"
+                min={0}
+                max={720}
+                value={config.longRunHours}
+                onChange={(e) => setConfig({ ...config, longRunHours: Math.max(0, Number(e.target.value) || 0) })}
+                className="field mono w-28 p-2"
+              />
+            </div>
+
             <div className="mt-4">
               <div className="text-xs text-secondary mb-1.5">手动添加的项目</div>
-              <div className="space-y-1.5 max-h-40 overflow-auto">
+              <div className="space-y-1.5 max-h-36 overflow-auto">
                 {config.extraProjects.length === 0 ? (
                   <div className="text-xs text-muted py-1">无</div>
                 ) : (
@@ -955,6 +1472,72 @@ export default function App() {
                 )}
               </div>
             </div>
+
+            <div className="mt-4">
+              <div className="text-xs text-secondary mb-1.5">
+                分组（一键按顺序启动整组，表格上方会显示分组开关）
+              </div>
+              <div className="space-y-1.5">
+                {config.groups.map((g) => (
+                  <div key={g.name} className="surface-raised rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-xs font-medium">{g.name}</span>
+                      <span className="mono text-[11px] text-muted ml-2 truncate" title={g.paths.join("\n")}>
+                        {g.paths.map((p) => lastSegment(p)).join(" + ")}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setConfig({ ...config, groups: config.groups.filter((x) => x.name !== g.name) });
+                        void api.deleteGroup(g.name).then(() => void refreshGroups()).catch(() => {});
+                      }}
+                      title="删除分组"
+                      className="text-muted hover:text-rose-500 transition-colors shrink-0"
+                    >
+                      <Trash2 size={13} strokeWidth={1.75} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="surface-raised rounded-lg p-2.5 mt-2">
+                <div className="flex gap-2 mb-2">
+                  <input
+                    value={draftGroupName}
+                    onChange={(e) => setDraftGroupName(e.target.value)}
+                    placeholder="新分组名称，如「联调」"
+                    className="field flex-1 min-w-0 px-2 py-1 !text-xs"
+                  />
+                  <button onClick={() => void saveDraftGroup()} className="btn !py-1 !text-xs shrink-0" disabled={!draftGroupName.trim() || draftPaths.length === 0}>
+                    保存分组
+                  </button>
+                </div>
+                <div className="max-h-40 overflow-auto space-y-0.5">
+                  {projects.map((p) => (
+                    <label key={p.path} className="flex items-center gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-(--surface-hover) text-xs">
+                      <input
+                        type="checkbox"
+                        checked={draftPaths.includes(p.path)}
+                        onChange={(e) =>
+                          setDraftPaths((prev) =>
+                            e.target.checked ? [...prev, p.path] : prev.filter((x) => x !== p.path),
+                          )
+                        }
+                        className="accent-(--accent-solid)"
+                      />
+                      <span className="truncate">{p.name}</span>
+                      <span className="text-[10px] text-muted mono truncate">{lastSegment(p.cwd)}</span>
+                    </label>
+                  ))}
+                  {projects.length === 0 && <div className="text-xs text-muted py-1">暂无可选项目</div>}
+                </div>
+                {draftPaths.length > 0 && (
+                  <div className="text-[11px] text-muted mt-1.5">
+                    已选 {draftPaths.length} 个，按勾选顺序启动
+                  </div>
+                )}
+              </div>
+            </div>
+
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setShowSettings(false)} className="btn">
                 取消
